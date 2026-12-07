@@ -13,6 +13,26 @@
   --blue-soft: #e0ebff;
   --amber: #b45309;
   --amber-soft: #fef3c7;
+  --button-bg: #ffffff;
+  --button-text: #1f2937;
+  --button-border: #d1d5db;
+}
+
+[data-theme='dark'] {
+  --bg: #111827;
+  --panel: #1f2937;
+  --text: #f9fafb;
+  --muted: #d1d5db;
+  --border: #374151;
+  --green: #86efac;
+  --green-soft: #14532d;
+  --blue: #93c5fd;
+  --blue-soft: #1e3a8a;
+  --amber: #fcd34d;
+  --amber-soft: #78350f;
+  --button-bg: #0f172a;
+  --button-text: #f8fafc;
+  --button-border: #475569;
 }
 
 * {
@@ -36,6 +56,27 @@ main {
 h1 {
   margin: 0 0 12px;
   font-size: 2.1rem;
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.theme-toggle {
+  border: 1px solid var(--button-border);
+  background: var(--button-bg);
+  color: var(--button-text);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  filter: brightness(0.96);
 }
 
 .subtitle {
@@ -128,4 +169,19 @@ h1 {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 14px;
+}
+
+.search-row {
+  margin-bottom: 16px;
+}
+
+.search-row input {
+  width: 100%;
+  max-width: 420px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  color: var(--text);
+  background: var(--panel);
 }

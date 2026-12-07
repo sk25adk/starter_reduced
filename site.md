@@ -8,9 +8,12 @@ subtitle: "A beginner-friendly tour of site.html"
 **Days Out in Herts** brings posts from several WordPress sites into one
 browsable page.
 
-- Visitors can filter posts by source site or category.
+- Visitors can filter posts by source site, category, recency window, and title
+  keyword.
 - Each matching post appears as a card with a title, date, short description,
   and (when available) a photo.
+- A theme toggle lets visitors switch between light and dark modes, and the
+  choice is remembered.
 - The page uses the visitor profile in `persona.md`: a Hertfordshire parent
   looking for family-friendly outdoor activities and some local fitness options.
 
@@ -19,9 +22,11 @@ small, separate browsing experience in the web browser.
 
 # What happens when the page opens?
 
-1. **HTML** creates the page areas: heading, status message, filters, and cards.
+1. **HTML** creates the page areas: heading, theme toggle, status message,
+  filters, search box, and cards.
 2. **CSS** sets the colours, spacing, responsive grid, and card appearance.
-3. **JavaScript** asks the `Loader` helper to prepare the data.
+3. **JavaScript** restores saved theme preference and asks the `Loader` helper
+  to prepare the data.
 4. The helper loads data into an in-browser SQLite database; `curation.sql`
    applies editorial changes.
 5. JavaScript runs SQL queries and turns the results into filter buttons and
@@ -49,6 +54,7 @@ The `<body>` contains a few named placeholders:
 ```html
 <div class="status-line" id="status-line">Loading...</div>
 <div class="pill-row" id="filters"></div>
+<input id="title-search" type="search" />
 <div id="content" class="grid"></div>
 ```
 
@@ -60,12 +66,27 @@ JavaScript finds these elements by their `id` and fills them in. The extra
 The first JavaScript state is:
 
 ```js
-const state = { db: null, siteFilter: null, categoryFilter: null };
+const state = {
+  db: null,
+  siteFilter: null,
+  categoryFilter: null,
+  recentDays: null,
+  titleSearch: ''
+};
 ```
 
 - `db` will hold the ready-to-query database.
-- `siteFilter` and `categoryFilter` remember the visitor's choices.
-- `null` means “show all” for that filter.
+- `siteFilter`, `categoryFilter`, `recentDays`, and `titleSearch` remember the
+  visitor's choices.
+- `null` means “show all” for site/category/date filters.
+- An empty `titleSearch` means no title keyword filtering.
+
+Theme setup also runs before loading data:
+
+- The app checks `localStorage` for `preferred-theme`.
+- If nothing is stored yet, it falls back to the browser's color-scheme
+  preference.
+- Clicking the theme button flips light/dark mode and saves the new value.
 
 `startApp()` calls `Loader.initializeDatabase()`. The expected helper creates
 the database tables, loads the shared `site-cache.json` data, and tries to run
@@ -95,10 +116,23 @@ ORDER BY p.date DESC
 The real query also selects IDs and links, and adds optional filters. `ORDER BY`
 puts newer dates first, assuming the stored date values sort consistently.
 
+The optional filters currently include:
+
+- Site filter: `p.site_id = ?`
+- Category filter via `terms`/`post_terms` link table
+- Recent filter: `datetime(p.date) >= datetime('now', ?)`
+- Title search: `p.title LIKE ?` (for example `%walk%`)
+
 # How the filters work
 
-`renderFilters()` creates buttons for **All sites**, each site, **All
-categories**, and each category. When a visitor clicks a button:
+`renderFilters()` creates buttons for:
+
+- **All sites** and each site (with a public post count badge)
+- **All categories** and each category (with item counts)
+- **Any time** and recent windows (**Last 7 days**, **Last 14 days**,
+  **Last 30 days**)
+
+When a visitor clicks a button:
 
 1. The handler reads its `data-kind` and `data-value`.
 2. It updates the matching filter in `state`.
@@ -113,6 +147,9 @@ different WordPress sites.
 Values supplied to the SQL query use `?` placeholders and a separate parameter
 list, rather than being pasted into the SQL text.
 
+The title search input listens for `input` events and updates `state.titleSearch`
+live, so cards refresh as the visitor types.
+
 # Turning rows into cards
 
 `renderPosts()` runs the SQL and converts its result into ordinary JavaScript
@@ -122,7 +159,7 @@ objects. For each post it:
 - Uses the excerpt if it is non-empty; otherwise it removes HTML tags, tidies
   whitespace, and takes the first 160 characters.
 - Adds the source site's name as a badge, formats the date, and creates an
-  `<article>` card.
+  `<article>` card linked to the source post URL.
 - Shows a friendly message if no posts match the filters.
 
 Text and image URLs are passed through `Loader.escapeHtml()` before being
@@ -157,11 +194,23 @@ loading error is caught and shown as a failure message.
   those requests from working.
 - Post content contains WordPress-style HTML. The image finder expects a
   double-quoted `src` on an `<img>` tag and uses only the first matching image.
-- Cards show a summary, not the full post. Although the SQL selects a post
-  link, the current card markup does not make the card clickable.
-- All matching posts are displayed; there is no pagination or search box.
+- Cards show a summary, not the full post body.
+- All matching posts are displayed; there is no pagination.
+- Date filtering depends on parseable `posts.date` values in SQLite datetime
+  comparisons.
 
 # Change Log
+
+- **Added a persistent light/dark theme toggle.** A header button switches
+  between modes by setting a root `data-theme` attribute and stores the choice
+  in `localStorage` as `preferred-theme`.
+- **Added a recent-post window filter.** Visitors can choose Any time, Last 7
+  days, Last 14 days, or Last 30 days. `buildQuery()` adds a SQLite datetime
+  condition only when a recent window is selected.
+- **Added live title keyword search.** A search input filters cards by post
+  title using `p.title LIKE ?` with wildcard parameters.
+- **Added per-site post counts in site filter buttons.** The site query now
+  joins `sites` to public `posts` and shows counts next to each site label.
 
 - **Excluded the `site1` source site from the public feed.** This editorial
   rule runs in `curation.sql` after the shared data cache is loaded: an
@@ -239,3 +288,16 @@ date-ordered sequence of full post contents in the main area.
 which term is selected, and consider what visitors see before selecting a term
 or when no posts match. Full post bodies contain HTML too, so treat that content
 carefully when displaying it.
+
+# Summary
+
+By completing this practical, you have:
+
+- Learned why documentation is essential before making changes.
+- Practiced using version control to track your edits.
+- Collaborated with an AI assistant to keep your documentation up to date.
+- Separated presentation (CSS, HTML) from behavior (JavaScript) and data (SQL).
+- Made meaningful, observable changes to a real web page.
+
+You now understand how small, well-documented changes build a maintainable
+project.
