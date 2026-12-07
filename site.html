@@ -23,7 +23,8 @@
     </style>
   </head>
   <body>
-    <main>
+    <a class="skip-link" href="#content">Skip to posts</a>
+    <main id="main-content">
       <div class="header-row">
         <h1>My Awesome Activities</h1>
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme">Dark mode</button>
@@ -32,20 +33,41 @@
       <div class="status-line" id="status-line">Loading...</div>
 
       <div class="pill-row" id="filters"></div>
-      <div class="search-row">
-        <input
-          id="title-search"
-          type="search"
-          placeholder="Search by title..."
-          aria-label="Search posts by title"
-        />
+      <div class="controls-row">
+        <div class="search-row">
+          <input
+            id="title-search"
+            type="search"
+            placeholder="Search by title..."
+            aria-label="Search posts by title"
+          />
+        </div>
+        <label class="sort-control" for="sort-order">
+          Sort by
+          <select id="sort-order" aria-label="Sort posts">
+            <option value="newest" selected>Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="title">Title A-Z</option>
+          </select>
+        </label>
+        <button id="clear-filters" class="clear-filters-btn" type="button" aria-label="Clear all filters">Clear filters</button>
       </div>
+      <div id="results-summary" class="results-summary"></div>
 
-      <div id="content" class="grid"></div>
+      <div id="content" class="grid" tabindex="-1"></div>
     </main>
+    <button id="go-top-btn" class="go-top-btn" type="button" aria-label="Go to top"><h1>🔝</h1></button>
 
     <script>
-      const state = { db: null, siteFilter: null, categoryFilter: null, recentDays: null, titleSearch: '' };
+      const state = {
+        db: null,
+        siteFilter: null,
+        categoryFilter: null,
+        recentDays: null,
+        titleSearch: '',
+        sortBy: 'newest',
+        siteTitleById: {}
+      };
       const THEME_KEY = 'preferred-theme';
 
       function setTheme(theme) {
@@ -53,6 +75,7 @@
         localStorage.setItem(THEME_KEY, theme);
         const toggle = document.getElementById('theme-toggle');
         toggle.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+        toggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
       }
 
       function initializeTheme() {
@@ -65,6 +88,27 @@
           const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
           const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
           setTheme(nextTheme);
+        });
+      }
+
+      function initializeGoTopButton() {
+        const goTopBtn = document.getElementById('go-top-btn');
+        const showAfter = 300;
+        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        window.addEventListener('scroll', () => {
+          if (window.scrollY > showAfter) {
+            goTopBtn.classList.add('show');
+          } else {
+            goTopBtn.classList.remove('show');
+          }
+        });
+
+        goTopBtn.addEventListener('click', () => {
+          window.scrollTo({
+            top: 0,
+            behavior: prefersReducedMotion ? 'auto' : 'smooth'
+          });
         });
       }
 
@@ -109,12 +153,15 @@
           clauses.push('p.title LIKE ?');
           params.push(`%${state.titleSearch}%`);
         }
+        let orderBy = 'p.date DESC';
+        if (state.sortBy === 'oldest') orderBy = 'p.date ASC';
+        if (state.sortBy === 'title') orderBy = 'LOWER(p.title) ASC';
         const sql = `
           SELECT p.site_id, p.id, p.title, p.date, p.excerpt, p.content, p.link, s.title AS site_title
           FROM posts p
           JOIN sites s ON s.site_id = p.site_id
           WHERE ${clauses.join(' AND ')}
-          ORDER BY p.date DESC
+          ORDER BY ${orderBy}
         `;
         return { sql, params };
       }
@@ -124,26 +171,26 @@
         const recentOptions = [7, 14, 30];
         const siteButtons = sites.map((site) => {
           const active = state.siteFilter === site.site_id ? 'active' : '';
-          return `<span class="pill site ${active}" data-kind="site" data-value="${Loader.escapeHtml(site.site_id)}">${Loader.escapeHtml(site.title)} (${site.post_count})</span>`;
+          return `<button type="button" class="pill site ${active}" data-kind="site" data-value="${Loader.escapeHtml(site.site_id)}" aria-label="Filter by site: ${Loader.escapeHtml(site.title)}" aria-pressed="${active ? 'true' : 'false'}">${Loader.escapeHtml(site.title)} (${site.post_count})</button>`;
         });
         const allSitesActive = state.siteFilter === null ? 'active' : '';
         const categoryButtons = categories.map((cat) => {
           const active = state.categoryFilter === cat.name ? 'active' : '';
-          return `<span class="pill ${active}" data-kind="category" data-value="${Loader.escapeHtml(cat.name)}">${Loader.escapeHtml(cat.name)} (${cat.count})</span>`;
+          return `<button type="button" class="pill ${active}" data-kind="category" data-value="${Loader.escapeHtml(cat.name)}" aria-label="Filter by category: ${Loader.escapeHtml(cat.name)}" aria-pressed="${active ? 'true' : 'false'}">${Loader.escapeHtml(cat.name)} (${cat.count})</button>`;
         });
         const allCategoriesActive = state.categoryFilter === null ? 'active' : '';
         const recentButtons = recentOptions.map((days) => {
           const active = state.recentDays === days ? 'active' : '';
-          return `<span class="pill tag ${active}" data-kind="recent" data-value="${days}">Last ${days} days</span>`;
+          return `<button type="button" class="pill tag ${active}" data-kind="recent" data-value="${days}" aria-label="Show posts from last ${days} days" aria-pressed="${active ? 'true' : 'false'}">Last ${days} days</button>`;
         });
         const allRecentActive = state.recentDays === null ? 'active' : '';
 
         filtersEl.innerHTML = `
-          <span class="pill site ${allSitesActive}" data-kind="site" data-value="">All sites</span>
+          <button type="button" class="pill site ${allSitesActive}" data-kind="site" data-value="" aria-label="Show posts from all sites" aria-pressed="${allSitesActive ? 'true' : 'false'}">All sites</button>
           ${siteButtons.join('')}
-          <span class="pill ${allCategoriesActive}" data-kind="category" data-value="">All categories</span>
+          <button type="button" class="pill ${allCategoriesActive}" data-kind="category" data-value="" aria-label="Show all categories" aria-pressed="${allCategoriesActive ? 'true' : 'false'}">All categories</button>
           ${categoryButtons.join('')}
-          <span class="pill tag ${allRecentActive}" data-kind="recent" data-value="">Any time</span>
+          <button type="button" class="pill tag ${allRecentActive}" data-kind="recent" data-value="" aria-label="Show posts from any date" aria-pressed="${allRecentActive ? 'true' : 'false'}">Any time</button>
           ${recentButtons.join('')}
         `;
 
@@ -162,11 +209,47 @@
 
       function renderPosts() {
         const contentEl = document.getElementById('content');
+        const summaryEl = document.getElementById('results-summary');
         const { sql, params } = buildQuery();
         const rows = rowsToObjects(state.db.exec(sql, params));
 
+        const filterParts = [];
+        if (state.siteFilter) {
+          const siteLabel = state.siteTitleById[state.siteFilter] || state.siteFilter;
+          filterParts.push(siteLabel);
+        }
+        if (state.categoryFilter) filterParts.push(`Category: ${state.categoryFilter}`);
+        if (state.recentDays) filterParts.push(`Last ${state.recentDays} days`);
+        if (state.titleSearch) filterParts.push(`Title contains "${state.titleSearch}"`);
+
+        const countLabel = `${rows.length} ${rows.length === 1 ? 'post' : 'posts'} found`;
+        summaryEl.textContent = filterParts.length
+          ? `${countLabel}, filtered by ${filterParts.join(' + ')}.`
+          : `${countLabel}.`;
+
         if (!rows.length) {
-          contentEl.innerHTML = '<p>No posts match this filter.</p>';
+          const dateHint = state.recentDays
+            ? `<li>Try a wider date range than Last ${state.recentDays} days.</li>`
+            : '<li>Try selecting Any time in the date filters.</li>';
+
+          contentEl.innerHTML = `
+            <section class="empty-state" aria-live="polite">
+              <h2>No posts match these filters</h2>
+              <p>Try one of these to find more results:</p>
+              <ul>
+                <li><button type="button" class="link-like-button" id="empty-clear-filters" aria-label="Clear all filters and show more posts">Clear filters</button> and search again.</li>
+                ${dateHint}
+                <li>Remove the title keyword or choose a different site/category.</li>
+              </ul>
+            </section>
+          `;
+
+          const emptyClearBtn = document.getElementById('empty-clear-filters');
+          if (emptyClearBtn) {
+            emptyClearBtn.addEventListener('click', () => {
+              document.getElementById('clear-filters').click();
+            });
+          }
           return;
         }
 
@@ -225,10 +308,28 @@
             GROUP BY t.name
             ORDER BY count DESC, t.name
           `));
+          state.siteTitleById = Object.fromEntries(sites.map((site) => [site.site_id, site.title]));
 
           const titleSearchEl = document.getElementById('title-search');
           titleSearchEl.addEventListener('input', () => {
             state.titleSearch = titleSearchEl.value.trim();
+            renderPosts();
+          });
+
+          const sortOrderEl = document.getElementById('sort-order');
+          sortOrderEl.addEventListener('change', () => {
+            state.sortBy = sortOrderEl.value;
+            renderPosts();
+          });
+
+          const clearFiltersEl = document.getElementById('clear-filters');
+          clearFiltersEl.addEventListener('click', () => {
+            state.siteFilter = null;
+            state.categoryFilter = null;
+            state.recentDays = null;
+            state.titleSearch = '';
+            titleSearchEl.value = '';
+            renderFilters(sites, categories);
             renderPosts();
           });
 
@@ -241,6 +342,7 @@
       }
 
       initializeTheme();
+      initializeGoTopButton();
       startApp();
     </script>
   </body>

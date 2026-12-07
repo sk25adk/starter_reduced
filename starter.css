@@ -33,6 +33,48 @@
   --button-bg: #0f172a;
   --button-text: #f8fafc;
   --button-border: #475569;
+  --button-hover-bg: #1e293b;
+  --button-hover-text: #f8fafc;
+  --button-hover-border: #475569;
+  --button-active-bg: #1e293b;
+  --button-active-text: #f8fafc;
+  --button-active-border: #475569;
+  --button-focus-bg: #1e293b;
+  --button-focus-text: #f8fafc;
+  --button-focus-border: #475569;
+  --button-disabled-bg: #1e293b;
+  --button-disabled-text: #f8fafc;
+  --button-disabled-border: #475569;
+  --button-disabled-opacity: 0.5;
+  --button-disabled-cursor: not-allowed;
+  --button-disabled-pointer-events: none;
+  --button-disabled-user-select: none;
+  --button-disabled-touch-action: none;
+  --button-disabled-filter: grayscale(100%);
+  --button-disabled-transform: scale(0.95);
+  --button-disabled-transition: none;
+  --button-disabled-animation: none;
+  --button-disabled-box-shadow: none;
+  --button-disabled-outline: none;
+  --button-disabled-text-decoration: none;
+  --button-disabled-border-radius: 999px;
+  --button-disabled-padding: 8px 14px;
+  --button-disabled-font-size: 0.9rem;
+  --button-disabled-font-weight: normal;
+  --button-disabled-line-height: 1.5;
+  --button-disabled-letter-spacing: normal;
+  --button-disabled-text-transform: none;
+  --button-disabled-white-space: normal;
+  --button-disabled-word-break: normal;
+  --button-disabled-overflow: visible;
+  --button-disabled-visibility: visible;
+  --button-disabled-z-index: auto;
+  --button-disabled-position: static;
+  --button-disabled-top: auto;
+  --button-disabled-right: auto;
+  --button-disabled-bottom: auto;
+  --button-disabled-left: auto;
+
 }
 
 * {
@@ -45,6 +87,24 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 1000;
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid var(--blue);
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-decoration: none;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 12px;
 }
 
 main {
@@ -131,6 +191,7 @@ h1 {
   padding: 6px 10px;
   text-decoration: none;
   font-size: 0.9rem;
+  font-family: inherit;
   cursor: pointer;
 }
 
@@ -171,17 +232,122 @@ h1 {
   margin-bottom: 14px;
 }
 
-.search-row {
+.controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
   margin-bottom: 16px;
+}
+
+.search-row {
+  flex: 1 1 320px;
+  margin-bottom: 0;
 }
 
 .search-row input {
   width: 100%;
-  max-width: 420px;
+  max-width: none;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 0.95rem;
   color: var(--text);
   background: var(--panel);
+}
+
+.sort-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.sort-control select {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  color: var(--text);
+  background: var(--panel);
+}
+
+.clear-filters-btn {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  color: var(--text);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.clear-filters-btn:hover {
+  filter: brightness(0.97);
+}
+
+.results-summary {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin-bottom: 12px;
+}
+
+.empty-state {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.empty-state h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.empty-state p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.empty-state ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.link-like-button {
+  border: none;
+  background: none;
+  color: var(--blue);
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+:where(button, a, input, select):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.go-top-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1000;
+  border: 1px solid var(--button-border);
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: var(--button-bg);
+  color: var(--button-text);
+  cursor: pointer;
+  display: none;
+}
+
+.go-top-btn.show {
+  display: inline-block;
+}
+
+.go-top-btn:hover {
+  filter: brightness(0.96);
 }

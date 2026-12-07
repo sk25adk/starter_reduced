@@ -10,10 +10,14 @@ browsable page.
 
 - Visitors can filter posts by source site, category, recency window, and title
   keyword.
+- Visitors can sort matching results by newest, oldest, or title (A-Z), and
+  reset filters in one click.
 - Each matching post appears as a card with a title, date, short description,
   and (when available) a photo.
 - A theme toggle lets visitors switch between light and dark modes, and the
   choice is remembered.
+- A live results summary reports how many posts match and which filters are
+  active.
 - The page uses the visitor profile in `persona.md`: a Hertfordshire parent
   looking for family-friendly outdoor activities and some local fitness options.
 
@@ -23,7 +27,7 @@ small, separate browsing experience in the web browser.
 # What happens when the page opens?
 
 1. **HTML** creates the page areas: heading, theme toggle, status message,
-  filters, search box, and cards.
+  filter pills, search/sort/reset controls, results summary, and cards.
 2. **CSS** sets the colours, spacing, responsive grid, and card appearance.
 3. **JavaScript** restores saved theme preference and asks the `Loader` helper
   to prepare the data.
@@ -54,7 +58,8 @@ The `<body>` contains a few named placeholders:
 ```html
 <div class="status-line" id="status-line">Loading...</div>
 <div class="pill-row" id="filters"></div>
-<input id="title-search" type="search" />
+<div class="controls-row">...</div>
+<div id="results-summary" class="results-summary"></div>
 <div id="content" class="grid"></div>
 ```
 
@@ -71,15 +76,18 @@ const state = {
   siteFilter: null,
   categoryFilter: null,
   recentDays: null,
-  titleSearch: ''
+  titleSearch: '',
+  sortBy: 'newest',
+  siteTitleById: {}
 };
 ```
 
 - `db` will hold the ready-to-query database.
-- `siteFilter`, `categoryFilter`, `recentDays`, and `titleSearch` remember the
-  visitor's choices.
+- `siteFilter`, `categoryFilter`, `recentDays`, `titleSearch`, and `sortBy`
+  remember the visitor's choices.
 - `null` means “show all” for site/category/date filters.
 - An empty `titleSearch` means no title keyword filtering.
+- `siteTitleById` supports friendly site names in the results summary text.
 
 Theme setup also runs before loading data:
 
@@ -123,6 +131,12 @@ The optional filters currently include:
 - Recent filter: `datetime(p.date) >= datetime('now', ?)`
 - Title search: `p.title LIKE ?` (for example `%walk%`)
 
+Sorting is also dynamic:
+
+- Newest first: `ORDER BY p.date DESC`
+- Oldest first: `ORDER BY p.date ASC`
+- Title A-Z: `ORDER BY LOWER(p.title) ASC`
+
 # How the filters work
 
 `renderFilters()` creates buttons for:
@@ -138,6 +152,12 @@ When a visitor clicks a button:
 2. It updates the matching filter in `state`.
 3. It redraws the filter buttons and runs the post query again.
 
+The controls row also includes:
+
+- A title search input that filters results as the visitor types.
+- A sort dropdown for newest/oldest/title ordering.
+- A **Clear filters** button that resets site/category/date/title together.
+
 `buildQuery()` adds a condition only when a filter has a value. The site and
 category conditions can both apply, so a visitor can narrow results by both.
 The category condition follows the post-to-term links and checks the site and
@@ -147,8 +167,9 @@ different WordPress sites.
 Values supplied to the SQL query use `?` placeholders and a separate parameter
 list, rather than being pasted into the SQL text.
 
-The title search input listens for `input` events and updates `state.titleSearch`
-live, so cards refresh as the visitor types.
+The title search input listens for `input` events and updates
+`state.titleSearch` live. The sort dropdown listens for `change` events and
+updates `state.sortBy`. Both trigger an immediate re-render.
 
 # Turning rows into cards
 
@@ -160,7 +181,10 @@ objects. For each post it:
   whitespace, and takes the first 160 characters.
 - Adds the source site's name as a badge, formats the date, and creates an
   `<article>` card linked to the source post URL.
-- Shows a friendly message if no posts match the filters.
+- Updates a summary line (for example `24 posts found, filtered by ...`) above
+  the card grid.
+- Shows an empty-state panel if no posts match, with suggestions to clear
+  filters, widen the date range, or relax keyword/site/category choices.
 
 Text and image URLs are passed through `Loader.escapeHtml()` before being
 inserted into HTML. Images use `loading="lazy"`, so the browser can wait to load
@@ -198,6 +222,8 @@ loading error is caught and shown as a failure message.
 - All matching posts are displayed; there is no pagination.
 - Date filtering depends on parseable `posts.date` values in SQLite datetime
   comparisons.
+- Title search uses SQL `LIKE` and wildcard matching; it is not full-text
+  search/ranking.
 
 # Change Log
 
@@ -211,6 +237,14 @@ loading error is caught and shown as a failure message.
   title using `p.title LIKE ?` with wildcard parameters.
 - **Added per-site post counts in site filter buttons.** The site query now
   joins `sites` to public `posts` and shows counts next to each site label.
+- **Added sort controls.** Visitors can switch between newest-first,
+  oldest-first, and title A-Z ordering.
+- **Added a one-click Clear filters action.** The new control resets site,
+  category, date window, and title search together.
+- **Added live results summary text.** The page now reports match count and
+  active filter labels above the card grid.
+- **Added guided empty-state feedback.** When no results match, the page shows
+  specific suggestions (including clear filters and wider date range).
 
 - **Excluded the `site1` source site from the public feed.** This editorial
   rule runs in `curation.sql` after the shared data cache is loaded: an
