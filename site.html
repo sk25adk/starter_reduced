@@ -50,6 +50,7 @@
             <option value="title">Title A-Z</option>
           </select>
         </label>
+        <button id="favorites-toggle" class="clear-filters-btn" type="button" aria-label="Show only favorite posts" aria-pressed="false">Favorites only: Off</button>
         <button id="clear-filters" class="clear-filters-btn" type="button" aria-label="Clear all filters">Clear filters</button>
       </div>
       <div id="results-summary" class="results-summary"></div>
@@ -66,9 +67,33 @@
         recentDays: null,
         titleSearch: '',
         sortBy: 'newest',
-        siteTitleById: {}
+        siteTitleById: {},
+        favorites: new Set(),
+        showFavoritesOnly: false
       };
       const THEME_KEY = 'preferred-theme';
+      const FAVORITES_KEY = 'favorite-posts';
+
+      function getPostKey(siteId, postId) {
+        return `${siteId}:${postId}`;
+      }
+
+      function loadFavorites() {
+        try {
+          const stored = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
+          return new Set(Array.isArray(stored) ? stored : []);
+        } catch {
+          return new Set();
+        }
+      }
+
+      function saveFavorites() {
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(Array.from(state.favorites)));
+      }
+
+      function initializeFavorites() {
+        state.favorites = loadFavorites();
+      }
 
       function setTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme);
@@ -210,8 +235,17 @@
       function renderPosts() {
         const contentEl = document.getElementById('content');
         const summaryEl = document.getElementById('results-summary');
+        const favoritesToggleEl = document.getElementById('favorites-toggle');
         const { sql, params } = buildQuery();
-        const rows = rowsToObjects(state.db.exec(sql, params));
+        let rows = rowsToObjects(state.db.exec(sql, params));
+
+        if (state.showFavoritesOnly) {
+          rows = rows.filter((row) => state.favorites.has(getPostKey(row.site_id, row.id)));
+        }
+
+        favoritesToggleEl.textContent = state.showFavoritesOnly ? 'Favorites only: On' : 'Favorites only: Off';
+        favoritesToggleEl.setAttribute('aria-pressed', state.showFavoritesOnly ? 'true' : 'false');
+        favoritesToggleEl.classList.toggle('active', state.showFavoritesOnly);
 
         const filterParts = [];
         if (state.siteFilter) {
@@ -221,6 +255,7 @@
         if (state.categoryFilter) filterParts.push(`Category: ${state.categoryFilter}`);
         if (state.recentDays) filterParts.push(`Last ${state.recentDays} days`);
         if (state.titleSearch) filterParts.push(`Title contains "${state.titleSearch}"`);
+        if (state.showFavoritesOnly) filterParts.push('Favorites only');
 
         const countLabel = `${rows.length} ${rows.length === 1 ? 'post' : 'posts'} found`;
         summaryEl.textContent = filterParts.length
@@ -240,6 +275,7 @@
                 <li><button type="button" class="link-like-button" id="empty-clear-filters" aria-label="Clear all filters and show more posts">Clear filters</button> and search again.</li>
                 ${dateHint}
                 <li>Remove the title keyword or choose a different site/category.</li>
+                ${state.showFavoritesOnly ? '<li>Turn off Favorites only to see all matching posts.</li>' : ''}
               </ul>
             </section>
           `;
@@ -254,6 +290,8 @@
         }
 
         contentEl.innerHTML = rows.map((row) => {
+          const postKey = getPostKey(row.site_id, row.id);
+          const isFavorite = state.favorites.has(postKey);
           const image = firstImageSrc(row.content);
           const description = row.excerpt && row.excerpt.trim()
             ? row.excerpt
@@ -261,6 +299,15 @@
 
           return `
             <article class="card">
+              <div class="card-actions">
+                <button
+                  type="button"
+                  class="favorite-btn ${isFavorite ? 'active' : ''}"
+                  data-favorite-key="${Loader.escapeHtml(postKey)}"
+                  aria-pressed="${isFavorite ? 'true' : 'false'}"
+                  aria-label="${isFavorite ? 'Remove from favorites' : 'Add to favorites'}"
+                >${isFavorite ? '★ Saved' : '☆ Save'}</button>
+              </div>
               <a
   href="${Loader.escapeHtml(row.link)}"
   target="_blank"
@@ -275,6 +322,20 @@
             </article>
           `;
         }).join('');
+
+        contentEl.querySelectorAll('.favorite-btn').forEach((el) => {
+          el.addEventListener('click', () => {
+            const postKey = el.dataset.favoriteKey;
+            if (!postKey) return;
+            if (state.favorites.has(postKey)) {
+              state.favorites.delete(postKey);
+            } else {
+              state.favorites.add(postKey);
+            }
+            saveFavorites();
+            renderPosts();
+          });
+        });
       }
 
       async function startApp() {
@@ -328,8 +389,15 @@
             state.categoryFilter = null;
             state.recentDays = null;
             state.titleSearch = '';
+            state.showFavoritesOnly = false;
             titleSearchEl.value = '';
             renderFilters(sites, categories);
+            renderPosts();
+          });
+
+          const favoritesToggleEl = document.getElementById('favorites-toggle');
+          favoritesToggleEl.addEventListener('click', () => {
+            state.showFavoritesOnly = !state.showFavoritesOnly;
             renderPosts();
           });
 
@@ -343,6 +411,7 @@
 
       initializeTheme();
       initializeGoTopButton();
+      initializeFavorites();
       startApp();
     </script>
   </body>

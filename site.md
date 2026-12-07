@@ -18,6 +18,9 @@ browsable page.
   choice is remembered.
 - A live results summary reports how many posts match and which filters are
   active.
+- Visitors can save favourite posts and show only favourites using a dedicated
+  toggle.
+- Favourites are stored in localStorage and restored on reload.
 - Accessibility improvements include keyboard-focus styles, skip-to-posts
   support, and clearer labels for controls.
 - A floating Go to Top button appears after scrolling and returns the visitor
@@ -31,8 +34,8 @@ small, separate browsing experience in the web browser.
 # What happens when the page opens?
 
 1. **HTML** creates the page areas: skip link, heading, theme toggle, status
-  message, filter pills, search/sort/reset controls, results summary, card
-  grid, and floating Go to Top button.
+  message, filter pills, search/sort/favourites/reset controls, results
+  summary, card grid, and floating Go to Top button.
 2. **CSS** sets the colours, spacing, responsive grid, and card appearance.
 3. **JavaScript** restores saved theme preference and asks the `Loader` helper
   to prepare the data.
@@ -85,16 +88,21 @@ const state = {
   recentDays: null,
   titleSearch: '',
   sortBy: 'newest',
-  siteTitleById: {}
+  siteTitleById: {},
+  favorites: new Set(),
+  showFavoritesOnly: false
 };
 ```
 
 - `db` will hold the ready-to-query database.
 - `siteFilter`, `categoryFilter`, `recentDays`, `titleSearch`, and `sortBy`
   remember the visitor's choices.
+- `favorites` and `showFavoritesOnly` track saved posts and favourites-only
+  mode.
 - `null` means “show all” for site/category/date filters.
 - An empty `titleSearch` means no title keyword filtering.
 - `siteTitleById` supports friendly site names in the results summary text.
+- Favourites are loaded from localStorage key `favorite-posts` at startup.
 
 Theme setup also runs before loading data:
 
@@ -173,7 +181,9 @@ The controls row also includes:
 
 - A title search input that filters results as the visitor types.
 - A sort dropdown for newest/oldest/title ordering.
-- A **Clear filters** button that resets site/category/date/title together.
+- A Favorites only toggle that filters results to bookmarked posts.
+- A **Clear filters** button that resets site/category/date/title and turns off
+  Favorites only.
 
 `buildQuery()` adds a condition only when a filter has a value. The site and
 category conditions can both apply, so a visitor can narrow results by both.
@@ -198,10 +208,15 @@ objects. For each post it:
   whitespace, and takes the first 160 characters.
 - Adds the source site's name as a badge, formats the date, and creates an
   `<article>` card linked to the source post URL.
+- Shows a Save/Saved favourite button on each card.
+- Persists favourite changes to localStorage immediately.
+- Filters out non-favourite rows before rendering when Favorites only is
+  active.
 - Updates a summary line (for example `24 posts found, filtered by ...`) above
   the card grid.
 - Shows an empty-state panel if no posts match, with suggestions to clear
   filters, widen the date range, or relax keyword/site/category choices.
+- Includes extra empty-state guidance to turn off Favorites only when active.
 
 Text and image URLs are passed through `Loader.escapeHtml()` before being
 inserted into HTML. Images use `loading="lazy"`, so the browser can wait to load
@@ -216,6 +231,8 @@ The page now includes several practical accessibility improvements:
   links, inputs, and selects.
 - Filter controls use semantic buttons with descriptive labels and pressed
   states.
+- Favorites toggle and per-card favourite buttons expose pressed state for
+  assistive technologies.
 - The theme toggle updates its label text to describe the next action.
 - The empty-state clear action and other controls have descriptive labels.
 
@@ -255,6 +272,9 @@ loading error is caught and shown as a failure message.
   search/ranking.
 - The Go to Top button appears only after a scroll threshold, so very short
   pages may never show it.
+- Favourites depend on browser localStorage availability and are device/browser
+  specific.
+- Favorites only can show zero items if no saved posts match active filters.
 
 # Change Log
 
@@ -276,6 +296,11 @@ loading error is caught and shown as a failure message.
   active filter labels above the card grid.
 - **Added guided empty-state feedback.** When no results match, the page shows
   specific suggestions (including clear filters and wider date range).
+- **Added persistent favourites feature.** Visitors can save and unsave posts
+  from each card, with data stored in localStorage under `favorite-posts`.
+- **Added Favorites only view toggle.** Results can be restricted to saved
+  posts, and this state is reflected in the results summary and empty-state
+  guidance.
 - **Improved accessibility across controls.** Added skip-to-posts navigation,
   visible keyboard focus styles, semantic filter buttons with pressed states,
   and clearer control labels.
