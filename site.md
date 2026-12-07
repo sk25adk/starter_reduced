@@ -18,6 +18,10 @@ browsable page.
   choice is remembered.
 - A live results summary reports how many posts match and which filters are
   active.
+- Accessibility improvements include keyboard-focus styles, skip-to-posts
+  support, and clearer labels for controls.
+- A floating Go to Top button appears after scrolling and returns the visitor
+  smoothly to the top.
 - The page uses the visitor profile in `persona.md`: a Hertfordshire parent
   looking for family-friendly outdoor activities and some local fitness options.
 
@@ -26,8 +30,9 @@ small, separate browsing experience in the web browser.
 
 # What happens when the page opens?
 
-1. **HTML** creates the page areas: heading, theme toggle, status message,
-  filter pills, search/sort/reset controls, results summary, and cards.
+1. **HTML** creates the page areas: skip link, heading, theme toggle, status
+  message, filter pills, search/sort/reset controls, results summary, card
+  grid, and floating Go to Top button.
 2. **CSS** sets the colours, spacing, responsive grid, and card appearance.
 3. **JavaScript** restores saved theme preference and asks the `Loader` helper
   to prepare the data.
@@ -56,11 +61,13 @@ In `<head>`, the page sets its title and mobile viewport, then loads:
 The `<body>` contains a few named placeholders:
 
 ```html
+<a class="skip-link" href="#content">Skip to posts</a>
 <div class="status-line" id="status-line">Loading...</div>
 <div class="pill-row" id="filters"></div>
 <div class="controls-row">...</div>
 <div id="results-summary" class="results-summary"></div>
 <div id="content" class="grid"></div>
+<button id="go-top-btn" class="go-top-btn">Top</button>
 ```
 
 JavaScript finds these elements by their `id` and fills them in. The extra
@@ -95,6 +102,12 @@ Theme setup also runs before loading data:
 - If nothing is stored yet, it falls back to the browser's color-scheme
   preference.
 - Clicking the theme button flips light/dark mode and saves the new value.
+
+Page-level helpers also initialize:
+
+- The Go to Top button appears only after roughly 300 pixels of scroll and
+  scrolls to the top on click.
+- Smooth scrolling is used unless the user prefers reduced motion.
 
 `startApp()` calls `Loader.initializeDatabase()`. The expected helper creates
 the database tables, loads the shared `site-cache.json` data, and tries to run
@@ -152,6 +165,10 @@ When a visitor clicks a button:
 2. It updates the matching filter in `state`.
 3. It redraws the filter buttons and runs the post query again.
 
+Filter pills are implemented as real buttons (not plain spans), with
+`aria-pressed` states to communicate active selections to assistive
+technologies.
+
 The controls row also includes:
 
 - A title search input that filters results as the visitor types.
@@ -190,6 +207,18 @@ Text and image URLs are passed through `Loader.escapeHtml()` before being
 inserted into HTML. Images use `loading="lazy"`, so the browser can wait to load
 them until they are near the visible part of the page.
 
+# Accessibility and navigation
+
+The page now includes several practical accessibility improvements:
+
+- A skip link at the top lets keyboard users jump directly to the posts area.
+- Consistent `:focus-visible` styles make keyboard focus obvious for buttons,
+  links, inputs, and selects.
+- Filter controls use semantic buttons with descriptive labels and pressed
+  states.
+- The theme toggle updates its label text to describe the next action.
+- The empty-state clear action and other controls have descriptive labels.
+
 # What curation changes
 
 `curation.sql` changes the database view before the page queries it. For
@@ -224,6 +253,8 @@ loading error is caught and shown as a failure message.
   comparisons.
 - Title search uses SQL `LIKE` and wildcard matching; it is not full-text
   search/ranking.
+- The Go to Top button appears only after a scroll threshold, so very short
+  pages may never show it.
 
 # Change Log
 
@@ -245,6 +276,11 @@ loading error is caught and shown as a failure message.
   active filter labels above the card grid.
 - **Added guided empty-state feedback.** When no results match, the page shows
   specific suggestions (including clear filters and wider date range).
+- **Improved accessibility across controls.** Added skip-to-posts navigation,
+  visible keyboard focus styles, semantic filter buttons with pressed states,
+  and clearer control labels.
+- **Added a scroll-aware Go to Top button.** A floating button appears after
+  scrolling and returns visitors to the top (with reduced-motion handling).
 
 - **Excluded the `site1` source site from the public feed.** This editorial
   rule runs in `curation.sql` after the shared data cache is loaded: an
