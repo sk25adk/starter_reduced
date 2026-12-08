@@ -99,7 +99,7 @@
         document.documentElement.setAttribute('data-theme', theme);
         localStorage.setItem(THEME_KEY, theme);
         const toggle = document.getElementById('theme-toggle');
-        toggle.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+        toggle.textContent = theme === 'dark' ? 'Light mode 🔆' : 'Dark mode 🌙';
         toggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
       }
 
@@ -213,6 +213,7 @@
         filtersEl.innerHTML = `
           <button type="button" class="pill site ${allSitesActive}" data-kind="site" data-value="" aria-label="Show posts from all sites" aria-pressed="${allSitesActive ? 'true' : 'false'}">All sites</button>
           ${siteButtons.join('')}
+          
           <button type="button" class="pill ${allCategoriesActive}" data-kind="category" data-value="" aria-label="Show all categories" aria-pressed="${allCategoriesActive ? 'true' : 'false'}">All categories</button>
           ${categoryButtons.join('')}
           <button type="button" class="pill tag ${allRecentActive}" data-kind="recent" data-value="" aria-label="Show posts from any date" aria-pressed="${allRecentActive ? 'true' : 'false'}">Any time</button>
@@ -308,17 +309,17 @@
                   aria-label="${isFavorite ? 'Remove from favorites' : 'Add to favorites'}"
                 >${isFavorite ? '★ Saved' : '☆ Save'}</button>
               </div>
-              <a
-  href="${Loader.escapeHtml(row.link)}"
-  target="_blank"
-  rel="noopener noreferrer"
->
+     
               ${image ? `<img src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />` : ''}
               <div class="badges"><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
               <h2>${Loader.escapeHtml(row.title || '(untitled)')}</h2>
               <div class="meta">${Loader.escapeHtml(Loader.formatDate(row.date))}</div>
               <p>${Loader.escapeHtml(description)}</p>
-              </a>
+                      <a class="view-post-btn"
+  href="${Loader.escapeHtml(row.link)}"
+  target="_blank"
+  rel="noopener noreferrer"
+>View Post</a>
             </article>
           `;
         }).join('');
