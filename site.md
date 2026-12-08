@@ -20,9 +20,13 @@ browsable page.
   active.
 - Visitors can save favourite posts and show only favourites using a dedicated
   toggle.
+- Clicking **View Post** opens the original post in a new tab. Right-clicking
+  the action, or using the keyboard context-menu shortcut, opens a menu with an
+  in-page website preview and a source-link option.
 - Favourites are stored in localStorage and restored on reload.
-- Accessibility improvements include keyboard-focus styles, skip-to-posts
-  support, and clearer labels for controls.
+- Accessibility improvements include visible keyboard focus, skip-to-posts
+  support, clearer labels, keyboard-operable post actions, and a dialog with a
+  visible close button.
 - A floating Go to Top button appears after scrolling and returns the visitor
   smoothly to the top.
 - The page uses the visitor profile in `persona.md`: a Hertfordshire parent
@@ -71,6 +75,8 @@ The `<body>` contains a few named placeholders:
 <div id="results-summary" class="results-summary"></div>
 <div id="content" class="grid"></div>
 <button id="go-top-btn" class="go-top-btn">Top</button>
+<dialog id="post-dialog">...<iframe id="post-website-frame"></iframe></dialog>
+<div id="post-context-menu" role="menu">...</div>
 ```
 
 JavaScript finds these elements by their `id` and fills them in. The extra
@@ -90,7 +96,10 @@ const state = {
   sortBy: 'newest',
   siteTitleById: {},
   favorites: new Set(),
-  showFavoritesOnly: false
+  showFavoritesOnly: false,
+  postsByKey: new Map(),
+  contextPostKey: null,
+  contextTrigger: null
 };
 ```
 
@@ -99,6 +108,10 @@ const state = {
   remember the visitor's choices.
 - `favorites` and `showFavoritesOnly` track saved posts and favourites-only
   mode.
+- `postsByKey` maps each visible post's combined site/post ID to its database
+  row, so card and context-menu actions can find the correct post.
+- `contextPostKey` and `contextTrigger` track which post opened the context
+  menu and which control should regain focus when it closes.
 - `null` means “show all” for site/category/date filters.
 - An empty `titleSearch` means no title keyword filtering.
 - `siteTitleById` supports friendly site names in the results summary text.
@@ -207,7 +220,8 @@ objects. For each post it:
 - Uses the excerpt if it is non-empty; otherwise it removes HTML tags, tidies
   whitespace, and takes the first 160 characters.
 - Adds the source site's name as a badge, formats the date, and creates an
-  `<article>` card linked to the source post URL.
+`<article>` card with a **View Post** link to the original post. The link
+opens in a new tab and only accepts HTTP or HTTPS URLs.
 - Shows a Save/Saved favourite button on each card.
 - Persists favourite changes to localStorage immediately.
 - Filters out non-favourite rows before rendering when Favorites only is
@@ -235,6 +249,12 @@ The page now includes several practical accessibility improvements:
   assistive technologies.
 - The theme toggle updates its label text to describe the next action.
 - The empty-state clear action and other controls have descriptive labels.
+- **View Post** is a regular link that opens the source in a new tab. Its
+  right-click menu can also be opened with Shift+F10 or the keyboard context
+  menu key; arrow keys move through menu actions, and Escape closes the menu.
+- The menu's website-preview action opens the original page in a dialog with
+  an iframe. A visible new-tab link remains available because some sites block
+  iframe embedding.
 
 # What curation changes
 
@@ -264,7 +284,9 @@ loading error is caught and shown as a failure message.
   those requests from working.
 - Post content contains WordPress-style HTML. The image finder expects a
   double-quoted `src` on an `<img>` tag and uses only the first matching image.
-- Cards show a summary, not the full post body.
+- The View Post context menu can embed the original website in a dialog.
+  Some websites block embedding; the dialog keeps a link to open the original
+  source in a new tab as a fallback.
 - All matching posts are displayed; there is no pagination.
 - Date filtering depends on parseable `posts.date` values in SQLite datetime
   comparisons.
@@ -306,6 +328,9 @@ loading error is caught and shown as a failure message.
   and clearer control labels.
 - **Added a scroll-aware Go to Top button.** A floating button appears after
   scrolling and returns visitors to the top (with reduced-motion handling).
+- **Added direct post links and website previews.** View Post opens the
+  original site in a new tab. Right-click or use the keyboard context-menu
+  shortcut to open the in-page preview or the source in a new tab.
 
 - **Excluded the `site1` source site from the public feed.** This editorial
   rule runs in `curation.sql` after the shared data cache is loaded: an
@@ -326,24 +351,6 @@ the matching content as HTML cards.
 The main idea is to keep each job in its familiar place: **HTML for structure,
 CSS for appearance, JavaScript for interaction, and SQL for selecting and
 curating data.**
-
-# Challenge 1: Open a full post in a modal
-
-**Goal:** Clicking a card opens that post or page in a dialog over the current
-view, rather than navigating away.
-
-**Start here:**
-
-- `renderPosts()` already has each result row while building a card. How could
-  the card keep track of which post was clicked?
-- The query selects `site_id`, `id`, and `content`. Consider whether you need
-  both IDs to identify a post, since several source sites are combined.
-- Think about how a visitor closes the dialog: a visible close button, the
-  Escape key, and perhaps clicking outside it.
-
-**Before calling it finished:** Can keyboard users reach and close the dialog?
-Can assistive technology identify it as a dialog? WordPress content is HTML:
-how will you display its formatting without inserting unsafe markup?
 
 # Challenge 2: Build a site-based menu
 
