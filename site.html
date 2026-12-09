@@ -51,6 +51,7 @@
           </select>
         </label>
         <button id="favorites-toggle" class="clear-filters-btn" type="button" aria-label="Show only favorite posts" aria-pressed="false">Favorites only: Off</button>
+        <button id="compact-view-toggle" class="clear-filters-btn" type="button" aria-label="Switch to compact view" aria-pressed="false">Compact view: Off</button>
         <button id="clear-filters" class="clear-filters-btn" type="button" aria-label="Clear all filters">Clear filters</button>
       </div>
       <div id="results-summary" class="results-summary"></div>
@@ -97,6 +98,7 @@
         siteTitleById: {},
         favorites: new Set(),
         showFavoritesOnly: false,
+        compactView: false,
         postsByKey: new Map(),
         contextPostKey: null,
         contextTrigger: null
@@ -416,6 +418,11 @@
         const contentEl = document.getElementById('content');
         const summaryEl = document.getElementById('results-summary');
         const favoritesToggleEl = document.getElementById('favorites-toggle');
+        const compactViewToggleEl = document.getElementById('compact-view-toggle');
+        contentEl.classList.toggle('compact-view', state.compactView);
+        compactViewToggleEl.textContent = state.compactView ? 'Compact view: On' : 'Compact view: Off';
+        compactViewToggleEl.setAttribute('aria-pressed', state.compactView ? 'true' : 'false');
+        compactViewToggleEl.setAttribute('aria-label', state.compactView ? 'Switch to card view' : 'Switch to compact view');
         const { sql, params } = buildQuery();
         let rows = rowsToObjects(state.db.exec(sql, params));
 
@@ -506,6 +513,7 @@
                 aria-haspopup="menu"
                 aria-expanded="false"
                 aria-controls="post-context-menu"
+                title="Open website preview or original post in a new tab"
               >View Post</a>
             ` : `
               <button type="button" class="view-post-btn" disabled>Post unavailable</button>
@@ -589,6 +597,11 @@
           const favoritesToggleEl = document.getElementById('favorites-toggle');
           favoritesToggleEl.addEventListener('click', () => {
             state.showFavoritesOnly = !state.showFavoritesOnly;
+            renderPosts();
+          });
+
+          document.getElementById('compact-view-toggle').addEventListener('click', () => {
+            state.compactView = !state.compactView;
             renderPosts();
           });
 

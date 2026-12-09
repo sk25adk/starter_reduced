@@ -12,6 +12,8 @@ browsable page.
   keyword.
 - Visitors can sort matching results by newest, oldest, or title (A-Z), and
   reset filters in one click.
+- Visitors can switch between the standard card grid and a denser list while
+  keeping their current filters and sort order.
 - Each matching post appears as a card with a title, date, short description,
   and (when available) a photo.
 - A theme toggle lets visitors switch between light and dark modes, and the
@@ -38,7 +40,7 @@ small, separate browsing experience in the web browser.
 # What happens when the page opens?
 
 1. **HTML** creates the page areas: skip link, heading, theme toggle, status
-  message, filter pills, search/sort/favourites/reset controls, results
+  message, filter pills, search/sort/favourites/view/reset controls, results
   summary, card grid, and floating Go to Top button.
 2. **CSS** sets the colours, spacing, responsive grid, and card appearance.
 3. **JavaScript** restores saved theme preference and asks the `Loader` helper
@@ -108,6 +110,7 @@ const state = {
   remember the visitor's choices.
 - `favorites` and `showFavoritesOnly` track saved posts and favourites-only
   mode.
+- `compactView` tracks whether the results use the denser list layout.
 - `postsByKey` maps each visible post's combined site/post ID to its database
   row, so card and context-menu actions can find the correct post.
 - `contextPostKey` and `contextTrigger` track which post opened the context
@@ -195,6 +198,8 @@ The controls row also includes:
 - A title search input that filters results as the visitor types.
 - A sort dropdown for newest/oldest/title ordering.
 - A Favorites only toggle that filters results to bookmarked posts.
+- A Compact view toggle that switches the results grid to shorter horizontal
+  rows while retaining the current filters and sort order.
 - A **Clear filters** button that resets site/category/date/title and turns off
   Favorites only.
 
@@ -210,6 +215,10 @@ list, rather than being pasted into the SQL text.
 The title search input listens for `input` events and updates
 `state.titleSearch` live. The sort dropdown listens for `change` events and
 updates `state.sortBy`. Both trigger an immediate re-render.
+
+The Compact view button toggles a class on the results grid. CSS lays the same
+posts out in shorter horizontal rows; filters, favourites, and sort order stay
+as selected. Its `aria-pressed` value and label describe the current layout.
 
 # Turning rows into cards
 
@@ -328,6 +337,8 @@ loading error is caught and shown as a failure message.
   and clearer control labels.
 - **Added a scroll-aware Go to Top button.** A floating button appears after
   scrolling and returns visitors to the top (with reduced-motion handling).
+- **Added a Compact view toggle.** Visitors can switch the same filtered posts
+  between the standard card grid and a denser, responsive list layout.
 - **Added direct post links and website previews.** View Post opens the
   original site in a new tab. Right-click or use the keyboard context-menu
   shortcut to open the in-page preview or the source in a new tab.
