@@ -949,7 +949,7 @@
         return `
           <article class="card">
             <div class="card-topline">
-              <div class="badges category-badges">
+              <div class="badges category-badges" role="group" aria-label="Categories">
                 ${categoryBadges.length
                   ? categoryBadges.map((category) => `<span class="pill category-tag">${Loader.escapeHtml(category)}</span>`).join('')
                   : '<span class="pill category-tag category-tag-empty">Uncategorised</span>'}
@@ -967,9 +967,18 @@
             ${image
               ? `<img class="card-image" src="${Loader.escapeHtml(image)}" alt="" loading="lazy" /><div class="card-image-fallback" role="img" aria-label="Post image unavailable" hidden><span>Image unavailable</span></div>`
               : '<div class="card-image-fallback" role="img" aria-label="No post image available"><span>No image available</span></div>'}
-            <div class="badges source-badge"><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
+            <div class="badges source-badge"><span class="card-detail-label">Source</span><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
             <h2>${highlightEscapedText(row.title || '(untitled)')}</h2>
-            <div class="meta reading-meta"><span>${Loader.escapeHtml(Loader.formatDate(row.date))}</span>${freshnessLabel ? `<span class="freshness-badge">${Loader.escapeHtml(freshnessLabel)}</span>` : ''}<span aria-hidden="true">·</span><span>${readingStats.wordCount.toLocaleString()} words · ${Loader.escapeHtml(readingStats.readLabel)}</span></div>
+            <div class="meta reading-meta">
+              <div class="card-date-group">
+                <span class="card-date">${Loader.escapeHtml(Loader.formatDate(row.date))}</span>
+                ${freshnessLabel ? `<span class="freshness-badge">${Loader.escapeHtml(freshnessLabel)}</span>` : ''}
+              </div>
+              <div class="reading-stats">
+                <span class="word-count">${readingStats.wordCount.toLocaleString()} words</span>
+                <span class="reading-time">${Loader.escapeHtml(readingStats.readLabel)}</span>
+              </div>
+            </div>
             <p>${highlightEscapedText(description)}</p>
             ${postUrl ? `
               <a
