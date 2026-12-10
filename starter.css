@@ -853,6 +853,51 @@ h1 {
   display: none;
 }
 
+.dialog-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.dialog-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--button-border);
+  border-radius: 8px;
+  background: var(--button-bg);
+  color: var(--button-text);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dialog-action-btn[aria-pressed="true"] {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--text);
+}
+
+.dialog-action-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.copy-link-feedback {
+  color: var(--green);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.copy-link-feedback[hidden] {
+  display: none;
+}
+
 .post-reader {
   flex: 1 1 auto;
   min-height: 0;

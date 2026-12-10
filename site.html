@@ -96,7 +96,12 @@
           <h2 id="post-dialog-title"></h2>
           <p id="post-dialog-meta" class="meta reading-meta"></p>
         </div>
+        <div class="dialog-header-actions">
+          <button id="dialog-save-button" class="dialog-action-btn" type="button" aria-pressed="false">Save</button>
+          <button id="copy-post-link-button" class="dialog-action-btn" type="button">Copy link</button>
+          <span id="copy-link-feedback" class="copy-link-feedback" role="status" aria-live="polite" hidden></span>
         <a id="post-open-source" class="dialog-open-source" target="_blank" rel="noopener noreferrer">View Original Page ↗</a>
+        </div>
         <button id="post-dialog-close" class="post-dialog-close" type="button" aria-label="Close post">×</button>
       </div>
       <div id="preview-scroll-progress" class="scroll-progress dialog-scroll-progress" role="progressbar" aria-label="Preview reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Waiting for preview"><span></span></div>
@@ -130,6 +135,8 @@
         categoryPickerOpen: false,
         sitePickerOpen: false,
         postsByKey: new Map(),
+        activeDialogPostKey: null,
+        copyFeedbackTimer: null,
         contextPostKey: null,
         contextTrigger: null
       };
@@ -421,6 +428,11 @@
         const alreadyOpen = dialog.open;
         const reader = document.getElementById('post-reader');
         const sourceLink = document.getElementById('post-open-source');
+        const saveButton = document.getElementById('dialog-save-button');
+        const copyButton = document.getElementById('copy-post-link-button');
+        const copyFeedback = document.getElementById('copy-link-feedback');
+        const postKey = getPostKey(post.site_id, post.id);
+        state.activeDialogPostKey = postKey;
         document.getElementById('post-dialog-title').innerHTML = highlightEscapedText(post.title || '(untitled)');
         const readingStats = getReadingStats(post.content, post.excerpt);
         document.getElementById('post-dialog-meta').textContent = `${post.site_title} · ${Loader.formatDate(post.date)} · ${readingStats.wordCount.toLocaleString()} words · ${readingStats.readLabel}`;
@@ -432,6 +444,13 @@
           sourceLink.removeAttribute('href');
           sourceLink.hidden = true;
         }
+        const isSaved = state.favorites.has(postKey);
+        saveButton.textContent = isSaved ? 'Saved' : 'Save';
+        saveButton.setAttribute('aria-pressed', String(isSaved));
+        saveButton.setAttribute('aria-label', isSaved ? 'Remove this post from saved posts' : 'Save this post');
+        copyButton.disabled = !sourceUrl;
+        copyFeedback.hidden = true;
+        copyFeedback.textContent = '';
         const storedContent = post.content && post.content.trim() ? post.content : post.excerpt;
         reader.replaceChildren(highlightPostContent(sanitizePostContent(storedContent, sourceUrl)));
         if (!reader.textContent.trim() && !reader.querySelector('img')) {
@@ -448,6 +467,31 @@
         }
         updatePreviewProgress();
       }
+
+      async function copyPostLink() {
+        const sourceUrl = document.getElementById('post-open-source').href;
+        if (!sourceUrl) return false;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(sourceUrl);
+            return true;
+          }
+        } catch {
+          // Try the compatibility path below when clipboard permission is denied.
+        }
+        const input = document.createElement('textarea');
+        input.value = sourceUrl;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch { copied = false; }
+        input.remove();
+        return copied;
+      }
+
       function closePostContextMenu(restoreFocus) {
         const menu = document.getElementById('post-context-menu');
         menu.hidden = true;
@@ -524,6 +568,37 @@
         });
         window.addEventListener('resize', updatePreviewProgress);
 
+        document.getElementById('dialog-save-button').addEventListener('click', (event) => {
+          const postKey = state.activeDialogPostKey;
+          if (!postKey) return;
+          const isSaved = state.favorites.has(postKey);
+          if (isSaved) state.favorites.delete(postKey);
+          else state.favorites.add(postKey);
+          saveFavorites();
+          const saved = !isSaved;
+          event.currentTarget.textContent = saved ? 'Saved' : 'Save';
+          event.currentTarget.setAttribute('aria-pressed', String(saved));
+          event.currentTarget.setAttribute('aria-label', saved ? 'Remove this post from saved posts' : 'Save this post');
+          const cardButton = Array.from(content.querySelectorAll('.favorite-btn')).find((button) => button.dataset.favoriteKey === postKey);
+          if (cardButton) {
+            cardButton.classList.toggle('active', saved);
+            cardButton.textContent = saved ? 'Saved' : 'Save';
+            cardButton.setAttribute('aria-pressed', String(saved));
+            cardButton.setAttribute('aria-label', saved ? 'Remove from favorites' : 'Add to favorites');
+          }
+          dialog._refreshFavoritesOnClose = true;
+        });
+
+        document.getElementById('copy-post-link-button').addEventListener('click', async (event) => {
+          const feedback = document.getElementById('copy-link-feedback');
+          const copied = await copyPostLink();
+          feedback.textContent = copied ? 'Copied' : 'Copy failed';
+          feedback.hidden = false;
+          clearTimeout(state.copyFeedbackTimer);
+          state.copyFeedbackTimer = setTimeout(() => { feedback.hidden = true; }, 1800);
+          if (copied) event.currentTarget.focus();
+        });
+
         content.addEventListener('error', (event) => {
           if (!event.target.matches('img.card-image')) return;
           event.target.hidden = true;
@@ -595,8 +670,17 @@
           if (event.target === dialog) dialog.close();
         });
         dialog.addEventListener('close', () => {
-          if (dialog._returnFocus && dialog._returnFocus.isConnected) dialog._returnFocus.focus();
+          const returnPostKey = dialog._returnFocus && dialog._returnFocus.dataset.postKey;
+          if (dialog._refreshFavoritesOnClose) {
+            renderPosts(true);
+            const focusTarget = Array.from(content.querySelectorAll('.view-post-btn, .favorite-btn')).find((button) => button.dataset.postKey === returnPostKey || button.dataset.favoriteKey === returnPostKey);
+            (focusTarget || content).focus();
+          } else if (dialog._returnFocus && dialog._returnFocus.isConnected) {
+            dialog._returnFocus.focus();
+          }
           dialog._returnFocus = null;
+          dialog._refreshFavoritesOnClose = false;
+          state.activeDialogPostKey = null;
         });
       }
 
