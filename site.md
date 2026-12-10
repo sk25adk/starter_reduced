@@ -190,6 +190,8 @@ The optional filters currently include:
 - Search across title, excerpt, and content using bound `instr()` terms.
   Case-insensitive mode is enabled by default; visitors can turn it off to match
   letter case exactly.
+- Search phrases are highlighted in result titles and excerpts and throughout
+  the sanitized content in the preview reader.
 
 Sorting is also dynamic:
 

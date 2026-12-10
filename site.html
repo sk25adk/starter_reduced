@@ -297,11 +297,63 @@
         return output;
       }
 
+      function plainText(html) {
+        return sanitizePostContent(html).textContent.replace(/\s+/g, ' ').trim();
+      }
+
+      function escapeRegExp(value) {
+        return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function highlightEscapedText(value) {
+        const text = String(value || '');
+        if (!state.titleSearch) return Loader.escapeHtml(text);
+        const flags = state.caseInsensitiveSearch ? 'giu' : 'gu';
+        const matcher = new RegExp(escapeRegExp(state.titleSearch), flags);
+        let html = '';
+        let lastIndex = 0;
+        let match;
+        while ((match = matcher.exec(text)) !== null) {
+          html += Loader.escapeHtml(text.slice(lastIndex, match.index));
+          html += `<mark class="search-highlight">${Loader.escapeHtml(match[0])}</mark>`;
+          lastIndex = match.index + match[0].length;
+        }
+        return html + Loader.escapeHtml(text.slice(lastIndex));
+      }
+
+      function highlightPostContent(fragment) {
+        if (!state.titleSearch) return fragment;
+        const matcher = new RegExp(escapeRegExp(state.titleSearch), state.caseInsensitiveSearch ? 'giu' : 'gu');
+        const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+        const textNodes = [];
+        while (walker.nextNode()) textNodes.push(walker.currentNode);
+        textNodes.forEach((textNode) => {
+          matcher.lastIndex = 0;
+          const text = textNode.nodeValue || '';
+          let lastIndex = 0;
+          let match;
+          const replacement = document.createDocumentFragment();
+          while ((match = matcher.exec(text)) !== null) {
+            replacement.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+            const mark = document.createElement('mark');
+            mark.className = 'search-highlight';
+            mark.textContent = match[0];
+            replacement.appendChild(mark);
+            lastIndex = match.index + match[0].length;
+          }
+          if (lastIndex) {
+            replacement.appendChild(document.createTextNode(text.slice(lastIndex)));
+            textNode.replaceWith(replacement);
+          }
+        });
+        return fragment;
+      }
+
       function openPostDialog(post, trigger) {
         const dialog = document.getElementById('post-dialog');
         const reader = document.getElementById('post-reader');
         const sourceLink = document.getElementById('post-open-source');
-        document.getElementById('post-dialog-title').textContent = post.title || '(untitled)';
+        document.getElementById('post-dialog-title').innerHTML = highlightEscapedText(post.title || '(untitled)');
         document.getElementById('post-dialog-meta').textContent = `${post.site_title} · ${Loader.formatDate(post.date)}`;
         const sourceUrl = safePostUrl(post.link, false);
         if (sourceUrl) {
@@ -311,7 +363,8 @@
           sourceLink.removeAttribute('href');
           sourceLink.hidden = true;
         }
-        reader.replaceChildren(sanitizePostContent(post.content, sourceUrl));
+        const storedContent = post.content && post.content.trim() ? post.content : post.excerpt;
+        reader.replaceChildren(highlightPostContent(sanitizePostContent(storedContent, sourceUrl)));
         if (!reader.textContent.trim() && !reader.querySelector('img')) {
           reader.textContent = 'No stored content is available for this post. Use View Original Page for the full details.';
         }
@@ -622,9 +675,7 @@
         const image = firstImageSrc(row.content);
         const categoryBadges = (row.category_names || '').split('^^').filter(Boolean);
         const postUrl = safePostUrl(row.link, false);
-        const description = row.excerpt && row.excerpt.trim()
-          ? row.excerpt
-          : (row.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+        const description = plainText(row.excerpt) || plainText(row.content).slice(0, 160);
 
         return `
           <article class="card">
@@ -648,9 +699,9 @@
               ? `<img class="card-image" src="${Loader.escapeHtml(image)}" alt="" loading="lazy" /><div class="card-image-fallback" role="img" aria-label="Post image unavailable" hidden><span>Image unavailable</span></div>`
               : '<div class="card-image-fallback" role="img" aria-label="No post image available"><span>No image available</span></div>'}
             <div class="badges source-badge"><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
-            <h2>${Loader.escapeHtml(row.title || '(untitled)')}</h2>
+            <h2>${highlightEscapedText(row.title || '(untitled)')}</h2>
             <div class="meta">${Loader.escapeHtml(Loader.formatDate(row.date))}</div>
-            <p>${Loader.escapeHtml(description)}</p>
+            <p>${highlightEscapedText(description)}</p>
             ${postUrl ? `
               <a
                 class="view-post-btn"
