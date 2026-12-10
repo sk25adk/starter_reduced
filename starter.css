@@ -10,6 +10,9 @@
   --font-size-display: clamp(1.85rem, 3.2vw, 2.35rem);
   --line-height-tight: 1.25;
   --line-height-body: 1.6;
+  --card-inset: 1rem;
+  --card-gap-tight: 0.5rem;
+  --card-gap: 0.75rem;
   --bg: #f5f4e9;
   --panel: #ffffff;
   --text: #26332b;
@@ -1702,4 +1705,64 @@ body {
 
   .post-reader h1 { font-size: 1.55rem; }
   .post-reader h2 { font-size: 1.35rem; }
+}
+
+/* Consistent vertical rhythm across the card's information groups. */
+.card {
+  padding: var(--card-inset);
+  padding-bottom: 76px;
+}
+
+.card-topline {
+  gap: var(--card-gap);
+  margin-bottom: var(--card-gap);
+}
+
+.card .category-badges {
+  gap: var(--card-gap-tight);
+}
+
+.card img,
+.card .card-image-fallback {
+  margin-bottom: var(--card-gap);
+}
+
+.card .source-badge {
+  margin: 0 0 var(--card-gap-tight);
+}
+
+.card h2 {
+  margin: 0 0 var(--card-gap-tight);
+}
+
+.card .reading-meta {
+  gap: var(--card-gap-tight);
+  margin: 0 0 var(--card-gap-tight);
+}
+
+.card > p {
+  margin: 0 0 var(--card-gap);
+  line-height: 1.5;
+}
+
+.card > .view-post-btn {
+  bottom: var(--card-inset);
+  left: var(--card-inset);
+  right: var(--card-inset);
+}
+
+.compact-view .card {
+  row-gap: var(--card-gap-tight);
+}
+
+.compact-view .card .card-topline,
+.compact-view .card .source-badge,
+.compact-view .card h2,
+.compact-view .card .reading-meta,
+.compact-view .card > p {
+  margin: 0;
+}
+
+.compact-view .card .view-post-btn {
+  margin: 0;
 }
