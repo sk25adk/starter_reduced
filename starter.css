@@ -1516,6 +1516,51 @@ h1 {
   -ms-overflow-style: auto;
 }
 
+/* Consistent interaction feedback for pointer and keyboard users. */
+:where(button, a, input, select, summary, [tabindex="0"]):focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+
+button:not(:disabled),
+summary,
+select:not(:disabled),
+input:not(:disabled) {
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+
+button:not(:disabled):hover,
+summary:hover,
+select:not(:disabled):hover,
+input:not(:disabled):hover {
+  border-color: var(--green);
+}
+
+a[href]:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card {
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: var(--green);
+    box-shadow: 0 8px 22px rgb(0 0 0 / 10%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled), summary, select:not(:disabled), input:not(:disabled), .card {
+    transition: none;
+  }
+}
+
 @media (max-width: 599px) {
   .post-dialog {
     width: calc(100vw - 16px);
