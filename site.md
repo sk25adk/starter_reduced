@@ -96,6 +96,8 @@ JavaScript finds these elements by their `id` and fills them in. The extra
 `<style>` block in the page adds image-specific rules on top of `starter.css`.
 The header and main content share a centered maximum width of about 1,160px;
 desktop content uses 24px side padding and narrow screens use 16px.
+Typography uses shared size and line-height tokens for page headings, card
+titles, body copy, and metadata. Long titles can wrap without clipping.
 
 # Preparing the data
 
