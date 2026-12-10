@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>My Awesome Activities</title>
+    <title>Days Out in Herts | Local Activities</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.js"></script>
     <script src="https://stivb.github.io/wpimport/A2_Sites/loader.js"></script>
     <link rel="stylesheet" href="starter.css" />
@@ -11,52 +11,70 @@
       .card img {
         display: block;
         width: 100%;
-        max-height: 200px;
+        aspect-ratio: 16 / 9;
         object-fit: cover;
         border-radius: 8px;
         margin-bottom: 12px;
       }
 
       .card .badges {
-        margin-bottom: 8px;
+        margin-bottom: 6px;
       }
     </style>
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to posts</a>
-    <main id="main-content">
-      <div class="header-row">
-        <h1>My Awesome Activities</h1>
+    <header class="site-header" id="top">
+      <div class="site-header-inner">
+        <a class="site-brand" href="#top">Days Out in Herts</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#content">Browse</a>
+        </nav>
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme">Dark mode</button>
       </div>
-      <div class="subtitle">Your guide to amazing events and activities in your area” or “Curated local recommendations, all in one place.</div>
+    </header>
+    <main id="main-content">
+      <section class="page-intro" aria-labelledby="page-title">
+        <p class="eyebrow">Local ideas for your time outdoors</p>
+        <h1 id="page-title">Find your next local activity</h1>
+        <p class="subtitle">Explore outdoor activities, family days out, and fitness ideas across Hertfordshire.</p>
+      </section>
       <div class="status-line" id="status-line">Loading...</div>
 
-      <div class="pill-row" id="filters"></div>
-      <div class="controls-row">
-        <div class="search-row">
-          <input
-            id="title-search"
-            type="search"
-            placeholder="Search by title..."
-            aria-label="Search posts by title"
-          />
-        </div>
-        <label class="sort-control" for="sort-order">
-          Sort by
-          <select id="sort-order" aria-label="Sort posts">
-            <option value="newest" selected>Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="title">Title A-Z</option>
-          </select>
-        </label>
-        <button id="favorites-toggle" class="clear-filters-btn" type="button" aria-label="Show only favorite posts" aria-pressed="false">Favorites only: Off</button>
-        <button id="compact-view-toggle" class="clear-filters-btn" type="button" aria-label="Switch to compact view" aria-pressed="false">Compact view: Off</button>
-        <button id="clear-filters" class="clear-filters-btn" type="button" aria-label="Clear all filters">Clear filters</button>
-      </div>
-      <div id="results-summary" class="results-summary"></div>
+      <section class="filter-section" aria-labelledby="filter-heading">
+        <h2 id="filter-heading">Discovery filters</h2>
+        <div class="filter-groups" id="filters"></div>
+      </section>
 
-      <div id="content" class="grid" tabindex="-1"></div>
+      <section class="post-controls-section" aria-labelledby="post-controls-heading">
+        <h2 id="post-controls-heading">Search and display</h2>
+        <div class="controls-row">
+          <div class="search-row">
+            <input
+              id="title-search"
+              type="search"
+              placeholder="Search by title..."
+              aria-label="Search posts by title"
+            />
+          </div>
+          <label class="sort-control" for="sort-order">
+            Sort by
+            <select id="sort-order" aria-label="Sort posts">
+              <option value="newest" selected>Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Title A-Z</option>
+            </select>
+          </label>
+          <button id="favorites-toggle" class="clear-filters-btn" type="button" aria-label="Show only favorite posts" aria-pressed="false">Favorites only: Off</button>
+          <button id="compact-view-toggle" class="clear-filters-btn" type="button" aria-label="Switch to compact view" aria-pressed="false">Compact view: Off</button>
+          <button id="clear-filters" class="clear-filters-btn" type="button" aria-label="Clear all filters">Clear filters</button>
+        </div>
+      </section>
+
+      <section class="results-section" aria-label="Activity results">
+        <div id="results-summary" class="results-summary" aria-live="polite"></div>
+        <div id="content" class="grid" tabindex="-1"></div>
+      </section>
     </main>
     <button id="go-top-btn" class="go-top-btn" type="button" aria-label="Go to top"><h1>🔝</h1></button>
     <dialog id="post-dialog" class="post-dialog" aria-labelledby="post-dialog-title">
@@ -392,13 +410,27 @@
         const allRecentActive = state.recentDays === null ? 'active' : '';
 
         filtersEl.innerHTML = `
-          <button type="button" class="pill site ${allSitesActive}" data-kind="site" data-value="" aria-label="Show posts from all sites" aria-pressed="${allSitesActive ? 'true' : 'false'}">All sites</button>
-          ${siteButtons.join('')}
-          
-          <button type="button" class="pill ${allCategoriesActive}" data-kind="category" data-value="" aria-label="Show all categories" aria-pressed="${allCategoriesActive ? 'true' : 'false'}">All categories</button>
-          ${categoryButtons.join('')}
-          <button type="button" class="pill tag ${allRecentActive}" data-kind="recent" data-value="" aria-label="Show posts from any date" aria-pressed="${allRecentActive ? 'true' : 'false'}">Any time</button>
-          ${recentButtons.join('')}
+          <section class="filter-group" aria-labelledby="site-filter-heading">
+            <h3 id="site-filter-heading">Site</h3>
+            <div class="pill-row">
+              <button type="button" class="pill site ${allSitesActive}" data-kind="site" data-value="" aria-label="Show posts from all sites" aria-pressed="${allSitesActive ? 'true' : 'false'}">All sites</button>
+              ${siteButtons.join('')}
+            </div>
+          </section>
+          <section class="filter-group" aria-labelledby="category-filter-heading">
+            <h3 id="category-filter-heading">Category</h3>
+            <div class="pill-row">
+              <button type="button" class="pill ${allCategoriesActive}" data-kind="category" data-value="" aria-label="Show all categories" aria-pressed="${allCategoriesActive ? 'true' : 'false'}">All categories</button>
+              ${categoryButtons.join('')}
+            </div>
+          </section>
+          <section class="filter-group" aria-labelledby="date-filter-heading">
+            <h3 id="date-filter-heading">Date range</h3>
+            <div class="pill-row">
+              <button type="button" class="pill tag ${allRecentActive}" data-kind="recent" data-value="" aria-label="Show posts from any date" aria-pressed="${allRecentActive ? 'true' : 'false'}">Any time</button>
+              ${recentButtons.join('')}
+            </div>
+          </section>
         `;
 
         filtersEl.querySelectorAll('.pill').forEach((el) => {

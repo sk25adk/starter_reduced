@@ -39,8 +39,8 @@ small, separate browsing experience in the web browser.
 
 # What happens when the page opens?
 
-1. **HTML** creates the page areas: skip link, heading, theme toggle, status
-  message, filter pills, search/sort/favourites/view/reset controls, results
+1. **HTML** creates the page areas: skip link, site header with Browse link and
+  theme toggle, short introduction, status message, filter panel, results
   summary, card grid, and floating Go to Top button.
 2. **CSS** sets the colours, spacing, responsive grid, and card appearance.
 3. **JavaScript** restores saved theme preference and asks the `Loader` helper
@@ -71,11 +71,21 @@ The `<body>` contains a few named placeholders:
 
 ```html
 <a class="skip-link" href="#content">Skip to posts</a>
+<header class="site-header">
+  <a class="site-brand" href="#top">Days Out in Herts</a>
+  <nav aria-label="Main navigation"><a href="#content">Browse</a></nav>
+  <button id="theme-toggle">...</button>
+</header>
+<main id="main-content">
+<section class="page-intro">...</section>
 <div class="status-line" id="status-line">Loading...</div>
-<div class="pill-row" id="filters"></div>
-<div class="controls-row">...</div>
+<section class="filter-section" aria-label="Discovery filters">
+  <div class="filter-groups" id="filters"></div>
+</section>
+<section class="post-controls-section">Search, sort, favourites, and view controls</section>
 <div id="results-summary" class="results-summary"></div>
 <div id="content" class="grid"></div>
+</main>
 <button id="go-top-btn" class="go-top-btn">Top</button>
 <dialog id="post-dialog">...<iframe id="post-website-frame"></iframe></dialog>
 <div id="post-context-menu" role="menu">...</div>
@@ -83,6 +93,8 @@ The `<body>` contains a few named placeholders:
 
 JavaScript finds these elements by their `id` and fills them in. The extra
 `<style>` block in the page adds image-specific rules on top of `starter.css`.
+The header and main content share a centered maximum width of about 1,160px;
+desktop content uses 24px side padding and narrow screens use 16px.
 
 # Preparing the data
 
@@ -126,6 +138,13 @@ Theme setup also runs before loading data:
 - If nothing is stored yet, it falls back to the browser's color-scheme
   preference.
 - Clicking the theme button flips light/dark mode and saves the new value.
+
+Theme colors are shared CSS custom properties in `starter.css`: the light
+palette uses warm off-white, forest green, charcoal, sage borders, and amber
+highlights; `[data-theme='dark']` overrides those same tokens for dark green-gray
+surfaces and lighter text. Primary buttons and active filter pills use the
+green and `--primary-text` tokens, while `aria-pressed` communicates selection
+without relying on color alone.
 
 Page-level helpers also initialize:
 
@@ -178,9 +197,9 @@ Sorting is also dynamic:
 
 `renderFilters()` creates buttons for:
 
-- **All sites** and each site (with a public post count badge)
-- **All categories** and each category (with item counts)
-- **Any time** and recent windows (**Last 7 days**, **Last 14 days**,
+- **Site:** All sites and each site (with a public post count badge)
+- **Category:** All categories and each category (with item counts)
+- **Date range:** Any time and recent windows (**Last 7 days**, **Last 14 days**,
   **Last 30 days**)
 
 When a visitor clicks a button:
@@ -192,6 +211,11 @@ When a visitor clicks a button:
 Filter pills are implemented as real buttons (not plain spans), with
 `aria-pressed` states to communicate active selections to assistive
 technologies.
+
+The discovery filters have their own labelled groups. Search, sort, Favorites
+only, Compact view, and Clear filters sit in a separate post-controls toolbar.
+On narrow screens, the groups stack and the search and sort controls each use
+their own row; the action buttons wrap into two columns.
 
 The controls row also includes:
 
@@ -231,7 +255,11 @@ objects. For each post it:
 - Adds the source site's name as a badge, formats the date, and creates an
 `<article>` card with a **View Post** link to the original post. The link
 opens in a new tab and only accepts HTTP or HTTPS URLs.
+- Crops card images to a consistent 16:9 shape. The source badge is compact,
+  while the title is prominent and the date and excerpt use muted styling.
 - Shows a Save/Saved favourite button on each card.
+- Keeps the favourite control at the top of the card and anchors **View Post**
+  consistently along the bottom edge.
 - Persists favourite changes to localStorage immediately.
 - Filters out non-favourite rows before rendering when Favorites only is
   active.
@@ -252,6 +280,11 @@ The page now includes several practical accessibility improvements:
 - A skip link at the top lets keyboard users jump directly to the posts area.
 - Consistent `:focus-visible` styles make keyboard focus obvious for buttons,
   links, inputs, and selects.
+- Results use three card columns above 900px, two columns from 600px to 900px,
+  and one column below 600px. Search and sort stack on narrow screens, while
+  filters wrap within their groups.
+- Filter pills and primary controls have a 44px minimum height for easier
+  pointer and touch use. Long titles and descriptions wrap inside cards.
 - Filter controls use semantic buttons with descriptive labels and pressed
   states.
 - Favorites toggle and per-card favourite buttons expose pressed state for
@@ -312,6 +345,9 @@ loading error is caught and shown as a failure message.
 - **Added a persistent light/dark theme toggle.** A header button switches
   between modes by setting a root `data-theme` attribute and stores the choice
   in `localStorage` as `preferred-theme`.
+- **Refreshed shared theme tokens.** Light and dark palettes now share semantic
+  background, surface, text, border, action, and accent variables; primary
+  actions and active filters use green in both themes.
 - **Added a recent-post window filter.** Visitors can choose Any time, Last 7
   days, Last 14 days, or Last 30 days. `buildQuery()` adds a SQLite datetime
   condition only when a recent window is selected.
