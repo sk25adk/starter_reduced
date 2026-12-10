@@ -192,6 +192,9 @@ The optional filters currently include:
   letter case exactly.
 - Search phrases are highlighted in result titles and excerpts and throughout
   the sanitized content in the preview reader.
+- When a search is active, the preview header counts matches in the reader and
+  provides Previous/Next controls that wrap through them and center the active
+  match.
 
 Sorting is also dynamic:
 
@@ -325,6 +328,8 @@ The page now includes several practical accessibility improvements:
   source page, a Save/Saved toggle, and a Copy link action with brief feedback.
   At the bottom of the reader, up to three posts from the same
   site or sharing a category provide another browsing path.
+- The preview dialog fits within the viewport at desktop and phone sizes; long
+  content scrolls inside the dialog's content area with a visible scrollbar.
 
 # What curation changes
 

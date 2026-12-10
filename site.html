@@ -100,6 +100,11 @@
           <button id="dialog-save-button" class="dialog-action-btn" type="button" aria-pressed="false">Save</button>
           <button id="copy-post-link-button" class="dialog-action-btn" type="button">Copy link</button>
           <span id="copy-link-feedback" class="copy-link-feedback" role="status" aria-live="polite" hidden></span>
+          <div id="match-jumper" class="match-jumper" hidden>
+            <button id="match-previous" class="dialog-action-btn match-nav-btn" type="button" aria-label="Previous search match">Previous</button>
+            <span id="match-counter" role="status" aria-live="polite">0 matches</span>
+            <button id="match-next" class="dialog-action-btn match-nav-btn" type="button" aria-label="Next search match">Next</button>
+          </div>
         <a id="post-open-source" class="dialog-open-source" target="_blank" rel="noopener noreferrer">View Original Page ↗</a>
         </div>
         <button id="post-dialog-close" class="post-dialog-close" type="button" aria-label="Close post">×</button>
@@ -394,6 +399,42 @@
         reader.appendChild(section);
       }
 
+      function updateMatchJumper() {
+        const dialog = document.getElementById('post-dialog');
+        const reader = document.getElementById('post-reader');
+        const jumper = document.getElementById('match-jumper');
+        const counter = document.getElementById('match-counter');
+        const previous = document.getElementById('match-previous');
+        const next = document.getElementById('match-next');
+        const matches = Array.from(reader.querySelectorAll('mark.search-highlight'));
+        jumper.hidden = !state.titleSearch;
+        matches.forEach((match) => match.classList.remove('is-active-match'));
+        const activeIndex = matches.length ? 0 : -1;
+        dialog.dataset.activeMatchIndex = String(activeIndex);
+        if (activeIndex >= 0) matches[activeIndex].classList.add('is-active-match');
+        counter.textContent = matches.length
+          ? `${activeIndex + 1} of ${matches.length} matches`
+          : '0 of 0 matches';
+        previous.disabled = matches.length === 0;
+        next.disabled = matches.length === 0;
+      }
+
+      function moveToMatch(direction) {
+        const dialog = document.getElementById('post-dialog');
+        const matches = Array.from(document.getElementById('post-reader').querySelectorAll('mark.search-highlight'));
+        if (!matches.length) return;
+        const currentIndex = Number(dialog.dataset.activeMatchIndex);
+        const nextIndex = currentIndex < 0
+          ? (direction > 0 ? 0 : matches.length - 1)
+          : (currentIndex + direction + matches.length) % matches.length;
+        matches.forEach((match) => match.classList.remove('is-active-match'));
+        const activeMatch = matches[nextIndex];
+        activeMatch.classList.add('is-active-match');
+        dialog.dataset.activeMatchIndex = String(nextIndex);
+        document.getElementById('match-counter').textContent = `${nextIndex + 1} of ${matches.length} matches`;
+        activeMatch.scrollIntoView({ block: 'center' });
+      }
+
       function escapeRegExp(value) {
         return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       }
@@ -446,6 +487,7 @@
         const dialog = document.getElementById('post-dialog');
         const alreadyOpen = dialog.open;
         const reader = document.getElementById('post-reader');
+        const readerViewport = document.getElementById('post-dialog-content');
         const sourceLink = document.getElementById('post-open-source');
         const saveButton = document.getElementById('dialog-save-button');
         const copyButton = document.getElementById('copy-post-link-button');
@@ -476,7 +518,8 @@
           reader.textContent = 'No stored content is available for this post. Use View Original Page for the full details.';
         }
         appendRelatedPosts(post, reader);
-        reader.scrollTop = 0;
+        updateMatchJumper();
+        readerViewport.scrollTop = 0;
         dialog.returnValue = '';
         if (!alreadyOpen) {
           dialog._returnFocus = trigger;
@@ -537,7 +580,7 @@
 
       function updatePreviewProgress() {
         if (!document.getElementById('post-dialog').open) return;
-        const reader = document.getElementById('post-reader');
+        const reader = document.getElementById('post-dialog-content');
         const progressEl = document.getElementById('preview-scroll-progress');
         const maxScroll = reader.scrollHeight - reader.clientHeight;
         const value = maxScroll > 0 ? (reader.scrollTop / maxScroll) * 100 : 0;
@@ -577,7 +620,8 @@
         const dialog = document.getElementById('post-dialog');
         const closeDialogButton = document.getElementById('post-dialog-close');
         const reader = document.getElementById('post-reader');
-        reader.addEventListener('scroll', updatePreviewProgress, { passive: true });
+        const readerViewport = document.getElementById('post-dialog-content');
+        readerViewport.addEventListener('scroll', updatePreviewProgress, { passive: true });
         reader.addEventListener('load', updatePreviewProgress, true);
         reader.addEventListener('click', (event) => {
           const button = event.target.closest('.related-post-button');
@@ -586,6 +630,9 @@
           if (relatedPost) openPostDialog(relatedPost, button);
         });
         window.addEventListener('resize', updatePreviewProgress);
+
+        document.getElementById('match-previous').addEventListener('click', () => moveToMatch(-1));
+        document.getElementById('match-next').addEventListener('click', () => moveToMatch(1));
 
         document.getElementById('dialog-save-button').addEventListener('click', (event) => {
           const postKey = state.activeDialogPostKey;
