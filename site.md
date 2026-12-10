@@ -277,6 +277,8 @@ opens in a new tab and only accepts HTTP or HTTPS URLs.
 - Shows the post's word count and an estimated reading time on cards and in the
   preview header. The estimate uses about 200 words per minute and falls back
   to the excerpt if stored content is missing.
+- Adds a subtle **Today**, **Yesterday**, or days-ago badge to card dates for
+  posts published within the last three calendar months.
 - Shows every assigned category as a tag at the top-left of the card, opposite
   the Save control; posts without a category display “Uncategorised”.
 - Keeps the favourite control at the top of the card and anchors **View Post**

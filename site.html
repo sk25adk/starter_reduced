@@ -318,6 +318,25 @@
         };
       }
 
+      function getFreshnessLabel(value) {
+        const published = new Date(value);
+        if (Number.isNaN(published.getTime())) return null;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        published.setHours(0, 0, 0, 0);
+        const cutoff = new Date(today);
+        const originalDay = cutoff.getDate();
+        cutoff.setDate(1);
+        cutoff.setMonth(cutoff.getMonth() - 3);
+        const lastDayOfCutoffMonth = new Date(cutoff.getFullYear(), cutoff.getMonth() + 1, 0).getDate();
+        cutoff.setDate(Math.min(originalDay, lastDayOfCutoffMonth));
+        const daysAgo = Math.round((today - published) / 86400000);
+        if (published < cutoff || daysAgo < 0) return null;
+        if (daysAgo === 0) return 'Today';
+        if (daysAgo === 1) return 'Yesterday';
+        return `${daysAgo} days ago`;
+      }
+
       function getRelatedPosts(post) {
         const termRows = rowsToObjects(state.db.exec(
           `SELECT DISTINCT term_id FROM post_terms WHERE site_id = ? AND post_id = ? AND kind = 'category'`,
@@ -841,6 +860,7 @@
         const postUrl = safePostUrl(row.link, false);
         const description = plainText(row.excerpt) || plainText(row.content).slice(0, 160);
         const readingStats = getReadingStats(row.content, row.excerpt);
+        const freshnessLabel = getFreshnessLabel(row.date);
 
         return `
           <article class="card">
@@ -865,7 +885,7 @@
               : '<div class="card-image-fallback" role="img" aria-label="No post image available"><span>No image available</span></div>'}
             <div class="badges source-badge"><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
             <h2>${highlightEscapedText(row.title || '(untitled)')}</h2>
-            <div class="meta reading-meta"><span>${Loader.escapeHtml(Loader.formatDate(row.date))}</span><span aria-hidden="true">·</span><span>${readingStats.wordCount.toLocaleString()} words · ${Loader.escapeHtml(readingStats.readLabel)}</span></div>
+            <div class="meta reading-meta"><span>${Loader.escapeHtml(Loader.formatDate(row.date))}</span>${freshnessLabel ? `<span class="freshness-badge">${Loader.escapeHtml(freshnessLabel)}</span>` : ''}<span aria-hidden="true">·</span><span>${readingStats.wordCount.toLocaleString()} words · ${Loader.escapeHtml(readingStats.readLabel)}</span></div>
             <p>${highlightEscapedText(description)}</p>
             ${postUrl ? `
               <a
