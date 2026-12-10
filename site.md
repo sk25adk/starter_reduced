@@ -18,6 +18,8 @@ browsable page.
   and (when available) a photo.
 - A theme toggle lets visitors switch between light and dark modes, and the
   choice is remembered.
+- The same small nature-and-location SVG mark appears in the header and as the
+  browser-tab favicon.
 - A live results summary reports how many posts match and which filters are
   active.
 - Visitors can save favourite posts and show only favourites using a dedicated

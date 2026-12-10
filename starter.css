@@ -72,10 +72,21 @@ body {
 }
 
 .site-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
   color: var(--text);
   font-size: 1.1rem;
   font-weight: 700;
   text-decoration: none;
+}
+
+.site-brand-mark {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
 }
 
 .site-nav a {
@@ -1461,6 +1472,10 @@ h1 {
   max-height: calc(100dvh - 24px);
   overflow: hidden;
   padding: clamp(10px, 2vw, 18px);
+}
+
+.post-dialog:not([open]) {
+  display: none;
 }
 
 .post-dialog-header {

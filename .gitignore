@@ -8,6 +8,7 @@
 *.tif
 *.tiff
 *.svg
+!brand-mark.svg
 *.psd
 *.ai
 *.eps
