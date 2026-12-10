@@ -921,6 +921,17 @@ h1 {
   padding: 0 .08em;
 }
 
+.reading-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 7px;
+}
+
+.post-dialog-header .reading-meta {
+  line-height: 1.45;
+}
+
 @media (max-width: 599px) {
   .post-dialog-header {
     flex-wrap: wrap;

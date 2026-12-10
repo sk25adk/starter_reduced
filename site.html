@@ -94,7 +94,7 @@
       <div class="post-dialog-header">
         <div>
           <h2 id="post-dialog-title"></h2>
-          <p id="post-dialog-meta" class="meta"></p>
+          <p id="post-dialog-meta" class="meta reading-meta"></p>
         </div>
         <a id="post-open-source" class="dialog-open-source" target="_blank" rel="noopener noreferrer">View Original Page ↗</a>
         <button id="post-dialog-close" class="post-dialog-close" type="button" aria-label="Close post">×</button>
@@ -301,6 +301,16 @@
         return sanitizePostContent(html).textContent.replace(/\s+/g, ' ').trim();
       }
 
+      function getReadingStats(content, excerpt) {
+        const text = plainText(content && content.trim() ? content : excerpt || '');
+        const words = text.match(/\S+/g) || [];
+        const minutes = Math.ceil(words.length / 200);
+        return {
+          wordCount: words.length,
+          readLabel: words.length === 0 ? 'Under 1 min read' : `${minutes} min read`
+        };
+      }
+
       function escapeRegExp(value) {
         return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       }
@@ -354,7 +364,8 @@
         const reader = document.getElementById('post-reader');
         const sourceLink = document.getElementById('post-open-source');
         document.getElementById('post-dialog-title').innerHTML = highlightEscapedText(post.title || '(untitled)');
-        document.getElementById('post-dialog-meta').textContent = `${post.site_title} · ${Loader.formatDate(post.date)}`;
+        const readingStats = getReadingStats(post.content, post.excerpt);
+        document.getElementById('post-dialog-meta').textContent = `${post.site_title} · ${Loader.formatDate(post.date)} · ${readingStats.wordCount.toLocaleString()} words · ${readingStats.readLabel}`;
         const sourceUrl = safePostUrl(post.link, false);
         if (sourceUrl) {
           sourceLink.href = sourceUrl;
@@ -676,6 +687,7 @@
         const categoryBadges = (row.category_names || '').split('^^').filter(Boolean);
         const postUrl = safePostUrl(row.link, false);
         const description = plainText(row.excerpt) || plainText(row.content).slice(0, 160);
+        const readingStats = getReadingStats(row.content, row.excerpt);
 
         return `
           <article class="card">
@@ -700,7 +712,7 @@
               : '<div class="card-image-fallback" role="img" aria-label="No post image available"><span>No image available</span></div>'}
             <div class="badges source-badge"><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
             <h2>${highlightEscapedText(row.title || '(untitled)')}</h2>
-            <div class="meta">${Loader.escapeHtml(Loader.formatDate(row.date))}</div>
+            <div class="meta reading-meta"><span>${Loader.escapeHtml(Loader.formatDate(row.date))}</span><span aria-hidden="true">·</span><span>${readingStats.wordCount.toLocaleString()} words · ${Loader.escapeHtml(readingStats.readLabel)}</span></div>
             <p>${highlightEscapedText(description)}</p>
             ${postUrl ? `
               <a

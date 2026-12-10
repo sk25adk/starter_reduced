@@ -274,6 +274,9 @@ opens in a new tab and only accepts HTTP or HTTPS URLs.
 - Crops card images to a consistent 16:9 shape. The source badge is compact,
   while the title is prominent and the date and excerpt use muted styling.
 - Shows a Save/Saved favourite button on each card.
+- Shows the post's word count and an estimated reading time on cards and in the
+  preview header. The estimate uses about 200 words per minute and falls back
+  to the excerpt if stored content is missing.
 - Shows every assigned category as a tag at the top-left of the card, opposite
   the Save control; posts without a category display “Uncategorised”.
 - Keeps the favourite control at the top of the card and anchors **View Post**
