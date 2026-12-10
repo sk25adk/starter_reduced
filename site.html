@@ -85,7 +85,11 @@
       </section>
 
       <section class="results-section" aria-label="Activity results">
-        <div id="results-summary" class="results-summary" aria-live="polite"></div>
+        <div id="results-summary" class="results-summary">
+          <span id="results-count" class="result-count" aria-live="polite"></span>
+          <div id="active-filter-chips" class="active-filter-chips" role="group" aria-label="Active filters"></div>
+          <button id="clear-active-filters" class="link-like-button results-clear-btn" type="button" hidden>Clear filters</button>
+        </div>
         <div id="content" class="grid" tabindex="-1"></div>
         <button id="load-more" class="load-more-btn" type="button" hidden>Load more posts</button>
       </section>
@@ -136,7 +140,6 @@
         compactView: false,
         currentRows: [],
         renderedCount: 0,
-        activeFilterSummary: '',
         categoryLabelByKey: {},
         categoryPickerOpen: false,
         sitePickerOpen: false,
@@ -812,6 +815,39 @@
         clearButton.disabled = count === 0;
       }
 
+      function renderActiveFilterChips() {
+        const chipsEl = document.getElementById('active-filter-chips');
+        const clearButton = document.getElementById('clear-active-filters');
+        const activeFilters = [];
+
+        for (const siteId of state.siteFilters) {
+          activeFilters.push({ type: 'site', value: siteId, label: `Site: ${state.siteTitleById[siteId] || siteId}` });
+        }
+        for (const categoryKey of state.categoryFilters) {
+          activeFilters.push({
+            type: 'category',
+            value: categoryKey,
+            label: `Category: ${state.categoryLabelByKey[categoryKey] || categoryKey}`
+          });
+        }
+        if (state.recentDays) {
+          activeFilters.push({ type: 'date', value: '', label: `Date: Last ${state.recentDays} days` });
+        }
+        if (state.titleSearch) {
+          const matchMode = state.caseInsensitiveSearch ? 'case-insensitive' : 'case-sensitive';
+          activeFilters.push({ type: 'search', value: '', label: `Search (${matchMode}): ${state.titleSearch}` });
+        }
+        if (state.showFavoritesOnly) {
+          activeFilters.push({ type: 'favorites', value: '', label: 'Favorites only' });
+        }
+
+        chipsEl.innerHTML = activeFilters.map(({ type, value, label }) => {
+          const safeLabel = Loader.escapeHtml(label);
+          return `<button class="active-filter-chip" type="button" data-filter-type="${Loader.escapeHtml(type)}" data-filter-value="${Loader.escapeHtml(value)}" aria-label="Remove ${safeLabel}" title="Remove ${safeLabel}"><span class="active-filter-chip-label">${safeLabel}</span><span class="active-filter-chip-remove" aria-hidden="true">&times;</span></button>`;
+        }).join('');
+        clearButton.hidden = activeFilters.length === 0;
+      }
+
       function renderFilters(sites, categories) {
         const filtersEl = document.getElementById('filters');
         const recentOptions = [7, 14, 30];
@@ -956,7 +992,7 @@
 
       function appendNextPosts(fromButton = false, batchSize = POSTS_PER_BATCH) {
         const contentEl = document.getElementById('content');
-        const summaryEl = document.getElementById('results-summary');
+        const countEl = document.getElementById('results-count');
         const loadMoreBtn = document.getElementById('load-more');
         const start = state.renderedCount;
         const end = Math.min(start + batchSize, state.currentRows.length);
@@ -982,9 +1018,7 @@
 
         const total = state.currentRows.length;
         const shownLabel = `Showing ${state.renderedCount} of ${total} ${total === 1 ? 'post' : 'posts'}`;
-        summaryEl.textContent = state.activeFilterSummary
-          ? `${shownLabel}, filtered by ${state.activeFilterSummary}.`
-          : `${shownLabel}.`;
+        countEl.textContent = `${shownLabel}.`;
 
         const remaining = total - state.renderedCount;
         updatePageProgress();
@@ -1004,7 +1038,7 @@
 
       function renderPosts(preserveCount = false) {
         const contentEl = document.getElementById('content');
-        const summaryEl = document.getElementById('results-summary');
+        const countEl = document.getElementById('results-count');
         const loadMoreBtn = document.getElementById('load-more');
         const desiredCount = preserveCount
           ? Math.max(POSTS_PER_BATCH, state.renderedCount)
@@ -1027,28 +1061,12 @@
         favoritesToggleEl.setAttribute('aria-pressed', state.showFavoritesOnly ? 'true' : 'false');
         favoritesToggleEl.classList.toggle('active', state.showFavoritesOnly);
 
-        const filterParts = [];
-        if (state.siteFilters.size) {
-          const siteLabels = Array.from(state.siteFilters, (siteId) => state.siteTitleById[siteId] || siteId);
-          filterParts.push(`Sites: ${siteLabels.join(', ')}`);
-        }
-        if (state.categoryFilters.size) {
-          const selectedLabels = Array.from(state.categoryFilters)
-            .map((key) => state.categoryLabelByKey[key] || key);
-          filterParts.push(`Categories: ${selectedLabels.join(', ')}`);
-        }
-        if (state.recentDays) filterParts.push(`Last ${state.recentDays} days`);
-        if (state.titleSearch) filterParts.push(`Content contains "${state.titleSearch}"${state.caseInsensitiveSearch ? ' (case-insensitive)' : ' (case-sensitive)'}`);
-        if (state.showFavoritesOnly) filterParts.push('Favorites only');
-
         state.currentRows = rows;
         state.renderedCount = 0;
-        state.activeFilterSummary = filterParts.join(' + ');
+        renderActiveFilterChips();
 
         if (!rows.length) {
-          summaryEl.textContent = filterParts.length
-            ? `0 posts found, filtered by ${state.activeFilterSummary}.`
-            : '0 posts found.';
+          countEl.textContent = '0 posts found.';
           loadMoreBtn.hidden = true;
           const dateHint = state.recentDays
             ? `<li>Try a wider date range than Last ${state.recentDays} days.</li>`
@@ -1146,6 +1164,52 @@
             titleSearchEl.value = '';
             renderFilters(sites, categories);
             renderPosts();
+          });
+
+          document.getElementById('clear-active-filters').addEventListener('click', () => {
+            clearFiltersEl.click();
+            titleSearchEl.focus();
+          });
+
+          document.getElementById('active-filter-chips').addEventListener('click', (event) => {
+            const chip = event.target.closest('.active-filter-chip');
+            if (!chip) return;
+
+            const chipIndex = Array.from(event.currentTarget.querySelectorAll('.active-filter-chip')).indexOf(chip);
+            const restoreChipFocus = () => {
+              const remainingChips = event.currentTarget.querySelectorAll('.active-filter-chip');
+              const focusTarget = remainingChips[Math.min(chipIndex, remainingChips.length - 1)] || titleSearchEl;
+              focusTarget.focus();
+            };
+            const { filterType, filterValue } = chip.dataset;
+            if (filterType === 'site') {
+              state.siteFilters.delete(filterValue);
+              if (state.siteFilters.size) {
+                state.categoryFilters = new Set(Array.from(state.categoryFilters).filter((key) => state.siteFilters.has(key.split(':')[0])));
+              }
+              renderFilters(sites, categories);
+              renderPosts();
+              restoreChipFocus();
+            } else if (filterType === 'category') {
+              state.categoryFilters.delete(filterValue);
+              renderFilters(sites, categories);
+              renderPosts();
+              restoreChipFocus();
+            } else if (filterType === 'date') {
+              state.recentDays = null;
+              renderFilters(sites, categories);
+              renderPosts();
+              restoreChipFocus();
+            } else if (filterType === 'search') {
+              state.titleSearch = '';
+              titleSearchEl.value = '';
+              renderPosts();
+              restoreChipFocus();
+            } else if (filterType === 'favorites') {
+              state.showFavoritesOnly = false;
+              renderPosts();
+              restoreChipFocus();
+            }
           });
 
           const favoritesToggleEl = document.getElementById('favorites-toggle');
