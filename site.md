@@ -22,9 +22,8 @@ browsable page.
   active.
 - Visitors can save favourite posts and show only favourites using a dedicated
   toggle.
-- Clicking **View Post** opens the original post in a new tab. Right-clicking
-  the action, or using the keyboard context-menu shortcut, opens a menu with an
-  in-page website preview and a source-link option.
+- Clicking **View Post** opens the action menu. The menu can show the locally
+  stored post in the reader dialog or open the original post in a new tab.
 - Favourites are stored in localStorage and restored on reload.
 - Accessibility improvements include visible keyboard focus, skip-to-posts
   support, clearer labels, keyboard-operable post actions, and a dialog with a
@@ -87,7 +86,7 @@ The `<body>` contains a few named placeholders:
 <div id="content" class="grid"></div>
 </main>
 <button id="go-top-btn" class="go-top-btn">Top</button>
-<dialog id="post-dialog">...<iframe id="post-website-frame"></iframe></dialog>
+<dialog id="post-dialog">...<article id="post-reader"></article></dialog>
 <div id="post-context-menu" role="menu">...</div>
 ```
 
@@ -314,9 +313,9 @@ The page now includes several practical accessibility improvements:
 - **View Post** is a regular link that opens the source in a new tab. Its
   right-click menu can also be opened with Shift+F10 or the keyboard context
   menu key; arrow keys move through menu actions, and Escape closes the menu.
-- The menu's website-preview action opens the original page in a dialog with
-  an iframe. A visible new-tab link remains available because some sites block
-  iframe embedding.
+- The menu's reading-preview action displays sanitized post HTML stored in the
+  database. The dialog header keeps a **View Original Page** link for the full
+  source page.
 
 # What curation changes
 
@@ -346,9 +345,9 @@ loading error is caught and shown as a failure message.
   those requests from working.
 - Post content contains WordPress-style HTML. The image finder expects a
   double-quoted `src` on an `<img>` tag and uses only the first matching image.
-- The View Post context menu can embed the original website in a dialog.
-  Some websites block embedding; the dialog keeps a link to open the original
-  source in a new tab as a fallback.
+- The preview dialog renders sanitized stored post content; the original page
+  opens in a new tab if visitors need external links or content omitted by the
+  sanitizer.
 - Matching posts are displayed in batches of 12. The local SQLite query still
   retrieves the filtered rows before card rendering.
 - Date filtering depends on parseable `posts.date` values in SQLite datetime
@@ -401,13 +400,14 @@ loading error is caught and shown as a failure message.
 - **Added a scroll-aware Go to Top button.** A floating button appears after
   scrolling and returns visitors to the top (with reduced-motion handling).
 - **Added scroll progress indicators.** A slim top bar tracks page progress;
-  the preview dialog tracks iframe scrolling when browser security permits and
-  explains when an external page blocks that access.
+  the preview dialog tracks scrolling through its locally rendered post.
+- **Rendered stored post content in the preview dialog.** Sanitized HTML from
+  the local database displays instantly with the current theme, and the header
+  links to the original page.
 - **Added a Compact view toggle.** Visitors can switch the same filtered posts
   between the standard card grid and a denser, responsive list layout.
-- **Added direct post links and website previews.** View Post opens the
-  original site in a new tab. Right-click or use the keyboard context-menu
-  shortcut to open the in-page preview or the source in a new tab.
+- **Added direct post links and stored-content previews.** View Post opens a
+  menu for reading the sanitized database content or opening the original page.
 
 - **Excluded the `site1` source site from the public feed.** This editorial
   rule runs in `curation.sql` after the shared data cache is loaded: an

@@ -96,27 +96,16 @@
           <h2 id="post-dialog-title"></h2>
           <p id="post-dialog-meta" class="meta"></p>
         </div>
+        <a id="post-open-source" class="dialog-open-source" target="_blank" rel="noopener noreferrer">View Original Page ↗</a>
         <button id="post-dialog-close" class="post-dialog-close" type="button" aria-label="Close post">×</button>
       </div>
       <div id="preview-scroll-progress" class="scroll-progress dialog-scroll-progress" role="progressbar" aria-label="Preview reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Waiting for preview"><span></span></div>
-      <p id="preview-progress-note" class="preview-progress-note" aria-live="polite" hidden></p>
       <div id="post-dialog-content" class="post-dialog-content">
-        <iframe
-          id="post-website-frame"
-          class="post-website-frame"
-          title="Post website"
-          loading="eager"
-          referrerpolicy="no-referrer"
-          sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox allow-scripts"
-        ></iframe>
-        <p id="post-embed-fallback" class="post-embed-fallback">
-          If the website does not appear here, it may block embedding.
-          <a id="post-open-source" target="_blank" rel="noopener noreferrer">Open the original post in a new tab</a>.
-        </p>
+        <article id="post-reader" class="post-reader" tabindex="0" aria-label="Post content"></article>
       </div>
     </dialog>
     <div id="post-context-menu" class="post-context-menu" role="menu" aria-label="Post actions" hidden>
-      <button id="context-view-post" type="button" role="menuitem">Open website preview</button>
+      <button id="context-view-post" type="button" role="menuitem">Read post preview</button>
       <a id="context-open-source" role="menuitem" target="_blank" rel="noopener noreferrer">Open original post in new tab</a>
     </div>
 
@@ -246,30 +235,92 @@
         }
       }
 
+      function safeContentUrl(value, baseUrl) {
+        if (!value) return null;
+        try {
+          const url = new URL(value, baseUrl || document.baseURI);
+          return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function sanitizePostContent(html, baseUrl) {
+        const allowedTags = new Set([
+          'A', 'ABBR', 'B', 'BLOCKQUOTE', 'BR', 'CAPTION', 'CITE', 'CODE', 'DD', 'DEL', 'DIV', 'DL', 'DT',
+          'EM', 'FIGCAPTION', 'FIGURE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR', 'I', 'IMG', 'INS',
+          'KBD', 'LI', 'OL', 'P', 'PRE', 'Q', 'S', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TABLE',
+          'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'U', 'UL'
+        ]);
+        const blockedTags = new Set(['BASE', 'BUTTON', 'EMBED', 'FORM', 'IFRAME', 'INPUT', 'LINK', 'MATH', 'META', 'NOSCRIPT', 'OBJECT', 'OPTION', 'SCRIPT', 'SELECT', 'STYLE', 'SVG', 'TEMPLATE', 'TEXTAREA']);
+        const parsed = new DOMParser().parseFromString(html || '', 'text/html');
+        const output = document.createDocumentFragment();
+
+        function copyNode(node, parent) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            parent.appendChild(document.createTextNode(node.nodeValue || ''));
+            return;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          const tag = node.tagName.toUpperCase();
+          if (blockedTags.has(tag)) return;
+          if (!allowedTags.has(tag)) {
+            Array.from(node.childNodes).forEach((child) => copyNode(child, parent));
+            return;
+          }
+          const clean = document.createElement(tag.toLowerCase());
+          if (tag === 'A') {
+            const href = safeContentUrl(node.getAttribute('href'), baseUrl);
+            if (href) {
+              clean.href = href;
+              clean.target = '_blank';
+              clean.rel = 'noopener noreferrer';
+            }
+          }
+          if (tag === 'IMG') {
+            const src = safeContentUrl(node.getAttribute('src'), baseUrl);
+            if (!src) return;
+            clean.src = src;
+            clean.alt = node.getAttribute('alt') || '';
+            clean.loading = 'lazy';
+            clean.decoding = 'async';
+          }
+          ['title', 'width', 'height'].forEach((attribute) => {
+            const value = node.getAttribute(attribute);
+            if (value && (attribute === 'title' || /^\d{1,4}$/.test(value))) clean.setAttribute(attribute, value);
+          });
+          Array.from(node.childNodes).forEach((child) => copyNode(child, clean));
+          parent.appendChild(clean);
+        }
+
+        Array.from(parsed.body.childNodes).forEach((child) => copyNode(child, output));
+        return output;
+      }
+
       function openPostDialog(post, trigger) {
         const dialog = document.getElementById('post-dialog');
-        const title = document.getElementById('post-dialog-title');
-        const meta = document.getElementById('post-dialog-meta');
-        const frame = document.getElementById('post-website-frame');
-        const fallbackLink = document.getElementById('post-open-source');
-        title.textContent = post.title || '(untitled)';
-        meta.textContent = `${post.site_title} · ${Loader.formatDate(post.date)}`;
-        frame.title = `Website for ${post.title || 'post'}`;
+        const reader = document.getElementById('post-reader');
+        const sourceLink = document.getElementById('post-open-source');
+        document.getElementById('post-dialog-title').textContent = post.title || '(untitled)';
+        document.getElementById('post-dialog-meta').textContent = `${post.site_title} · ${Loader.formatDate(post.date)}`;
         const sourceUrl = safePostUrl(post.link, false);
         if (sourceUrl) {
-          frame.src = sourceUrl;
-          fallbackLink.href = sourceUrl;
-          fallbackLink.parentElement.hidden = false;
+          sourceLink.href = sourceUrl;
+          sourceLink.hidden = false;
         } else {
-          frame.removeAttribute('src');
-          fallbackLink.removeAttribute('href');
-          fallbackLink.parentElement.hidden = true;
+          sourceLink.removeAttribute('href');
+          sourceLink.hidden = true;
         }
+        reader.replaceChildren(sanitizePostContent(post.content, sourceUrl));
+        if (!reader.textContent.trim() && !reader.querySelector('img')) {
+          reader.textContent = 'No stored content is available for this post. Use View Original Page for the full details.';
+        }
+        reader.scrollTop = 0;
         dialog.returnValue = '';
         dialog._returnFocus = trigger;
         dialog.showModal();
+        updatePreviewProgress();
       }
-
       function closePostContextMenu(restoreFocus) {
         const menu = document.getElementById('post-context-menu');
         menu.hidden = true;
@@ -296,34 +347,13 @@
 
       function updatePreviewProgress() {
         if (!document.getElementById('post-dialog').open) return;
-        const frame = document.getElementById('post-website-frame');
+        const reader = document.getElementById('post-reader');
         const progressEl = document.getElementById('preview-scroll-progress');
-        const note = document.getElementById('preview-progress-note');
-        progressEl.removeAttribute('data-unavailable');
-        note.hidden = true;
-        try {
-          const frameWindow = frame.contentWindow;
-          const frameDocument = frameWindow.document;
-          if (!frameDocument || !frameDocument.documentElement) throw new Error('Preview scroll is unavailable');
-          const readProgress = () => {
-            const body = frameDocument.body;
-            const maxScroll = Math.max(frameDocument.documentElement.scrollHeight, body ? body.scrollHeight : 0) - frameWindow.innerHeight;
-            const current = frameWindow.scrollY || frameDocument.documentElement.scrollTop || (body && body.scrollTop) || 0;
-            const value = maxScroll > 0 ? (current / maxScroll) * 100 : 0;
-            setProgress(progressEl, value);
-            progressEl.setAttribute('aria-valuetext', `${Math.round(value)}% through preview`);
-          };
-          frameWindow.addEventListener('scroll', readProgress, { passive: true });
-          frameWindow.addEventListener('resize', readProgress);
-          readProgress();
-        } catch {
-          progressEl.setAttribute('data-unavailable', 'true');
-          progressEl.setAttribute('aria-valuetext', 'Scroll progress is unavailable for this embedded page');
-          note.textContent = 'This external preview does not share its scroll position. Open the page in a new tab to use its own reading controls.';
-          note.hidden = false;
-        }
+        const maxScroll = reader.scrollHeight - reader.clientHeight;
+        const value = maxScroll > 0 ? (reader.scrollTop / maxScroll) * 100 : 0;
+        setProgress(progressEl, value);
+        progressEl.setAttribute('aria-valuetext', `${Math.round(value)}% through post`);
       }
-
       function openPostContextMenu(button, x, y) {
         const menu = document.getElementById('post-context-menu');
         const post = state.postsByKey.get(button.dataset.postKey);
@@ -356,7 +386,10 @@
         const menu = document.getElementById('post-context-menu');
         const dialog = document.getElementById('post-dialog');
         const closeDialogButton = document.getElementById('post-dialog-close');
-        document.getElementById('post-website-frame').addEventListener('load', updatePreviewProgress);
+        const reader = document.getElementById('post-reader');
+        reader.addEventListener('scroll', updatePreviewProgress, { passive: true });
+        reader.addEventListener('load', updatePreviewProgress, true);
+        window.addEventListener('resize', updatePreviewProgress);
 
         content.addEventListener('error', (event) => {
           if (!event.target.matches('img.card-image')) return;
@@ -429,7 +462,6 @@
           if (event.target === dialog) dialog.close();
         });
         dialog.addEventListener('close', () => {
-          document.getElementById('post-website-frame').src = 'about:blank';
           if (dialog._returnFocus && dialog._returnFocus.isConnected) dialog._returnFocus.focus();
           dialog._returnFocus = null;
         });
@@ -629,7 +661,7 @@
                 aria-haspopup="menu"
                 aria-expanded="false"
                 aria-controls="post-context-menu"
-                title="Open website preview or original post in a new tab"
+                title="Read the stored post or open the original page"
               >View Post</a>
             ` : `
               <button type="button" class="view-post-btn" disabled>Post unavailable</button>

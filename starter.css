@@ -834,24 +834,98 @@ h1 {
   padding-top: 12px;
 }
 
-.post-website-frame {
-  width: 100%;
+.dialog-open-source {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  background: var(--green);
+  color: var(--primary-text);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dialog-open-source[hidden] {
+  display: none;
+}
+
+.post-reader {
   flex: 1 1 auto;
   min-height: 0;
+  overflow: auto;
+  padding: 16px clamp(12px, 3vw, 36px);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--panel);
+  color: var(--text);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
 }
 
-.post-embed-fallback {
-  flex: 0 0 auto;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
+.post-reader h1,
+.post-reader h2,
+.post-reader h3,
+.post-reader h4,
+.post-reader h5,
+.post-reader h6 {
+  margin: 1.3em 0 .55em;
+  line-height: 1.25;
 }
 
-.post-embed-fallback a {
+.post-reader p,
+.post-reader ul,
+.post-reader ol,
+.post-reader blockquote,
+.post-reader figure {
+  margin: 0 0 1em;
+}
+
+.post-reader a {
   color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.post-reader img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1em auto;
+  border-radius: 8px;
+}
+
+.post-reader table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.post-reader th,
+.post-reader td {
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+@media (max-width: 599px) {
+  .post-dialog-header {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .post-dialog-header > div:first-child {
+    flex: 1 1 100%;
+  }
+
+  .post-dialog-header h2 {
+    font-size: 1.2rem;
+  }
 }
 
 .post-context-menu {
@@ -1202,10 +1276,4 @@ h1 {
 .dialog-scroll-progress[data-unavailable] > span {
   background: repeating-linear-gradient(135deg, var(--amber) 0 4px, transparent 4px 8px);
   transform: scaleX(1) !important;
-}
-
-.preview-progress-note {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: .78rem;
 }
