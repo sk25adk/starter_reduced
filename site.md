@@ -104,11 +104,12 @@ The first JavaScript state is:
 const state = {
   db: null,
   siteFilter: null,
-  categoryFilter: null,
+  categoryFilters: new Set(),
   recentDays: null,
   titleSearch: '',
   sortBy: 'newest',
   siteTitleById: {},
+  categoryLabelByKey: {},
   favorites: new Set(),
   showFavoritesOnly: false,
   postsByKey: new Map(),
@@ -118,8 +119,10 @@ const state = {
 ```
 
 - `db` will hold the ready-to-query database.
-- `siteFilter`, `categoryFilter`, `recentDays`, `titleSearch`, and `sortBy`
+- `siteFilter`, `categoryFilters`, `recentDays`, `titleSearch`, and `sortBy`
   remember the visitor's choices.
+- `categoryFilters` stores selected site/term ID pairs so equal category names
+  from different source sites stay distinct.
 - `favorites` and `showFavoritesOnly` track saved posts and favourites-only
   mode.
 - `compactView` tracks whether the results use the denser list layout.
@@ -195,25 +198,30 @@ Sorting is also dynamic:
 
 # How the filters work
 
-`renderFilters()` creates buttons for:
+`renderFilters()` creates a site dropdown, a dependent category picker, and a date-range dropdown:
 
-- **Site:** All sites and each site (with a public post count badge)
-- **Category:** All categories and each category (with item counts)
-- **Date range:** Any time and recent windows (**Last 7 days**, **Last 14 days**,
+- **Site:** A dropdown for All sites or one source site.
+- **Categories:** A dependent dropdown picker of checkbox choices, grouped by source
+  site when All sites is selected and limited to the chosen site otherwise.
+  Multiple categories can be selected.
+- **Date range:** A dropdown with Any time and recent windows (**Last 7 days**, **Last 14 days**,
   **Last 30 days**)
 
-When a visitor clicks a button:
+When a visitor changes a site, category, or date selection:
 
-1. The handler reads its `data-kind` and `data-value`.
-2. It updates the matching filter in `state`.
-3. It redraws the filter buttons and runs the post query again.
+1. The handler updates the matching filter state.
+2. Choosing a site refreshes the category choices and clears categories that
+   belong to a different site.
+3. The page runs the post query again.
 
-Filter pills are implemented as real buttons (not plain spans), with
-`aria-pressed` states to communicate active selections to assistive
-technologies.
+Category choices are labelled native checkboxes grouped in fieldsets by source
+site. Native selects and checked inputs expose their selected values to
+assistive technologies.
 
-The discovery filters have their own labelled groups. Search, sort, Favorites
-only, Compact view, and Clear filters sit in a separate post-controls toolbar.
+The discovery filters have their own labelled groups. Selecting a site narrows
+the category choices; with All sites selected, categories remain grouped by
+their source site. Search, sort, Favorites only, Compact view, and Clear filters
+sit in a separate post-controls toolbar.
 On narrow screens, the groups stack and the search and sort controls each use
 their own row; the action buttons wrap into two columns.
 
@@ -229,9 +237,11 @@ The controls row also includes:
 
 `buildQuery()` adds a condition only when a filter has a value. The site and
 category conditions can both apply, so a visitor can narrow results by both.
-The category condition follows the post-to-term links and checks the site and
-term kind as well as the term ID. This matters because IDs can repeat between
-different WordPress sites.
+Selected categories match when a post has **any** selected term. The category
+condition follows the post-to-term links and checks each site/term ID pair and
+term kind; this keeps same-named or same-ID terms from different WordPress
+sites distinct. If a site filter is also active, results must match that site
+and at least one selected category.
 
 Values supplied to the SQL query use `?` placeholders and a separate parameter
 list, rather than being pasted into the SQL text.
@@ -263,8 +273,11 @@ opens in a new tab and only accepts HTTP or HTTPS URLs.
 - Persists favourite changes to localStorage immediately.
 - Filters out non-favourite rows before rendering when Favorites only is
   active.
-- Updates a summary line (for example `24 posts found, filtered by ...`) above
-  the card grid.
+- Renders matching cards in batches of 12 and adds the next batch when the
+  visitor selects **Load more posts**. Newly loaded cards are appended; current
+  filters and sort order remain in effect.
+- Updates a summary line (for example `Showing 12 of 24 posts, filtered by ...`)
+  above the card grid.
 - Shows an empty-state panel if no posts match, with suggestions to clear
   filters, widen the date range, or relax keyword/site/category choices.
 - Includes extra empty-state guidance to turn off Favorites only when active.
@@ -329,7 +342,8 @@ loading error is caught and shown as a failure message.
 - The View Post context menu can embed the original website in a dialog.
   Some websites block embedding; the dialog keeps a link to open the original
   source in a new tab as a fallback.
-- All matching posts are displayed; there is no pagination.
+- Matching posts are displayed in batches of 12. The local SQLite query still
+  retrieves the filtered rows before card rendering.
 - Date filtering depends on parseable `posts.date` values in SQLite datetime
   comparisons.
 - Title search uses SQL `LIKE` and wildcard matching; it is not full-text
@@ -358,11 +372,17 @@ loading error is caught and shown as a failure message.
 - **Added sort controls.** Visitors can switch between newest-first,
   oldest-first, and title A-Z ordering.
 - **Added a one-click Clear filters action.** The new control resets site,
-  category, date window, and title search together.
+  category selections, date window, and title search together.
+- **Grouped categories by source site and added multi-select.** Category
+  buttons now retain their site and term IDs; selecting several matches posts
+  with any selected category, and the site filter can narrow that set further.
 - **Added live results summary text.** The page now reports match count and
   active filter labels above the card grid.
 - **Added guided empty-state feedback.** When no results match, the page shows
   specific suggestions (including clear filters and wider date range).
+- **Added batched post rendering.** The page initially renders 12 cards and
+  appends the next batch with **Load more posts**, preserving active filters
+  and sort order.
 - **Added persistent favourites feature.** Visitors can save and unsave posts
   from each card, with data stored in localStorage under `favorite-posts`.
 - **Added Favorites only view toggle.** Results can be restricted to saved
