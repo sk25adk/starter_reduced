@@ -320,7 +320,8 @@ The page now includes several practical accessibility improvements:
   menu key; arrow keys move through menu actions, and Escape closes the menu.
 - The menu's reading-preview action displays sanitized post HTML stored in the
   database. The dialog header keeps a **View Original Page** link for the full
-  source page.
+  source page. At the bottom of the reader, up to three posts from the same
+  site or sharing a category provide another browsing path.
 
 # What curation changes
 
@@ -409,6 +410,9 @@ loading error is caught and shown as a failure message.
 - **Rendered stored post content in the preview dialog.** Sanitized HTML from
   the local database displays instantly with the current theme, and the header
   links to the original page.
+- **Added related posts to the preview reader.** Up to three public posts from
+  the same source or sharing a category appear at the end of the content and
+  open in the same dialog when selected.
 - **Added a Compact view toggle.** Visitors can switch the same filtered posts
   between the standard card grid and a denser, responsive list layout.
 - **Added direct post links and stored-content previews.** View Post opens a

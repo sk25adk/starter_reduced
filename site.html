@@ -311,6 +311,63 @@
         };
       }
 
+      function getRelatedPosts(post) {
+        const termRows = rowsToObjects(state.db.exec(
+          `SELECT DISTINCT term_id FROM post_terms WHERE site_id = ? AND post_id = ? AND kind = 'category'`,
+          [post.site_id, post.id]
+        ));
+        const categoryConditions = termRows.map(() => '(related_terms.site_id = ? AND related_terms.term_id = ?)');
+        const params = [post.site_id, post.id, post.site_id];
+        termRows.forEach((term) => params.push(post.site_id, term.term_id));
+        const relatedCondition = categoryConditions.length
+          ? `(p.site_id = ? OR EXISTS (
+              SELECT 1 FROM post_terms related_terms
+              JOIN terms related_taxonomy ON related_taxonomy.site_id = related_terms.site_id AND related_taxonomy.term_id = related_terms.term_id AND related_taxonomy.kind = related_terms.kind
+              WHERE related_terms.site_id = p.site_id AND related_terms.post_id = p.id
+                AND related_taxonomy.kind = 'category' AND (${categoryConditions.join(' OR ')})
+            ))`
+          : 'p.site_id = ?';
+        const rows = rowsToObjects(state.db.exec(`
+          SELECT p.site_id, p.id, p.title, p.date, p.excerpt, p.content, p.link, s.title AS site_title
+          FROM posts p JOIN sites s ON s.site_id = p.site_id
+          WHERE p.isPublic = 1 AND NOT (p.site_id = ? AND p.id = ?) AND ${relatedCondition}
+          ORDER BY CASE WHEN p.site_id = ? THEN 0 ELSE 1 END, p.date DESC
+          LIMIT 3
+        `, [...params, post.site_id]));
+        return rows;
+      }
+
+      function appendRelatedPosts(post, reader) {
+        const relatedPosts = getRelatedPosts(post);
+        if (!relatedPosts.length) return;
+        relatedPosts.forEach((related) => state.postsByKey.set(getPostKey(related.site_id, related.id), related));
+        const section = document.createElement('section');
+        section.className = 'related-posts';
+        section.setAttribute('aria-labelledby', 'related-posts-heading');
+        const heading = document.createElement('h3');
+        heading.id = 'related-posts-heading';
+        heading.textContent = 'Keep exploring';
+        section.appendChild(heading);
+        const list = document.createElement('div');
+        list.className = 'related-post-list';
+        relatedPosts.forEach((related) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'related-post-button';
+          button.dataset.postKey = getPostKey(related.site_id, related.id);
+          const title = document.createElement('span');
+          title.className = 'related-post-title';
+          title.innerHTML = highlightEscapedText(related.title || '(untitled)');
+          const meta = document.createElement('span');
+          meta.className = 'related-post-meta';
+          meta.textContent = `${related.site_title} · ${Loader.formatDate(related.date)}`;
+          button.append(title, meta);
+          list.appendChild(button);
+        });
+        section.appendChild(list);
+        reader.appendChild(section);
+      }
+
       function escapeRegExp(value) {
         return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       }
@@ -361,6 +418,7 @@
 
       function openPostDialog(post, trigger) {
         const dialog = document.getElementById('post-dialog');
+        const alreadyOpen = dialog.open;
         const reader = document.getElementById('post-reader');
         const sourceLink = document.getElementById('post-open-source');
         document.getElementById('post-dialog-title').innerHTML = highlightEscapedText(post.title || '(untitled)');
@@ -379,10 +437,15 @@
         if (!reader.textContent.trim() && !reader.querySelector('img')) {
           reader.textContent = 'No stored content is available for this post. Use View Original Page for the full details.';
         }
+        appendRelatedPosts(post, reader);
         reader.scrollTop = 0;
         dialog.returnValue = '';
-        dialog._returnFocus = trigger;
-        dialog.showModal();
+        if (!alreadyOpen) {
+          dialog._returnFocus = trigger;
+          dialog.showModal();
+        } else {
+          reader.focus();
+        }
         updatePreviewProgress();
       }
       function closePostContextMenu(restoreFocus) {
@@ -453,6 +516,12 @@
         const reader = document.getElementById('post-reader');
         reader.addEventListener('scroll', updatePreviewProgress, { passive: true });
         reader.addEventListener('load', updatePreviewProgress, true);
+        reader.addEventListener('click', (event) => {
+          const button = event.target.closest('.related-post-button');
+          if (!button) return;
+          const relatedPost = state.postsByKey.get(button.dataset.postKey);
+          if (relatedPost) openPostDialog(relatedPost, button);
+        });
         window.addEventListener('resize', updatePreviewProgress);
 
         content.addEventListener('error', (event) => {
