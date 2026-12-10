@@ -188,7 +188,9 @@ The optional filters currently include:
 - Site filter: `p.site_id = ?`
 - Category filter via `terms`/`post_terms` link table
 - Recent filter: `datetime(p.date) >= datetime('now', ?)`
-- Title search: `p.title LIKE ?` (for example `%walk%`)
+- Search across title, excerpt, and content using bound `instr()` terms.
+  Case-insensitive mode is enabled by default; visitors can turn it off to match
+  letter case exactly.
 
 Sorting is also dynamic:
 
@@ -198,9 +200,9 @@ Sorting is also dynamic:
 
 # How the filters work
 
-`renderFilters()` creates a site dropdown, a dependent category picker, and a date-range dropdown:
+`renderFilters()` creates a multi-select source-site dropdown, a dependent category picker, and a date-range dropdown:
 
-- **Site:** A dropdown for All sites or one source site.
+- **Site:** A checkbox dropdown for All sites or any combination of source sites. Selecting multiple sites includes posts from any selected source; the summary reports the selection count.
 - **Categories:** A dependent dropdown picker of checkbox choices, grouped by source
   site when All sites is selected and limited to the chosen site otherwise.
   Multiple categories can be selected.
@@ -240,15 +242,16 @@ category conditions can both apply, so a visitor can narrow results by both.
 Selected categories match when a post has **any** selected term. The category
 condition follows the post-to-term links and checks each site/term ID pair and
 term kind; this keeps same-named or same-ID terms from different WordPress
-sites distinct. If a site filter is also active, results must match that site
-and at least one selected category.
+sites distinct. If one or more site filters are active, results must come from
+one of those sites and match at least one selected category.
 
 Values supplied to the SQL query use `?` placeholders and a separate parameter
 list, rather than being pasted into the SQL text.
 
-The title search input listens for `input` events and updates
-`state.titleSearch` live. The sort dropdown listens for `change` events and
-updates `state.sortBy`. Both trigger an immediate re-render.
+The search input listens for `input` events and updates `state.titleSearch`
+live. The case-insensitive checkbox updates `state.caseInsensitiveSearch` and
+reruns the search. The sort dropdown listens for `change` events and updates
+`state.sortBy`.
 
 The Compact view button toggles a class on the results grid. CSS lays the same
 posts out in shorter horizontal rows; filters, favourites, and sort order stay
@@ -260,6 +263,8 @@ as selected. Its `aria-pressed` value and label describe the current layout.
 objects. For each post it:
 
 - Looks for the first image in the post's HTML content.
+- Shows a themed image placeholder when a post has no image or its image fails
+  to load, including in Compact view.
 - Uses the excerpt if it is non-empty; otherwise it removes HTML tags, tidies
   whitespace, and takes the first 160 characters.
 - Adds the source site's name as a badge, formats the date, and creates an
@@ -268,6 +273,8 @@ opens in a new tab and only accepts HTTP or HTTPS URLs.
 - Crops card images to a consistent 16:9 shape. The source badge is compact,
   while the title is prominent and the date and excerpt use muted styling.
 - Shows a Save/Saved favourite button on each card.
+- Shows every assigned category as a tag at the top-left of the card, opposite
+  the Save control; posts without a category display “Uncategorised”.
 - Keeps the favourite control at the top of the card and anchors **View Post**
   consistently along the bottom edge.
 - Persists favourite changes to localStorage immediately.
@@ -393,6 +400,9 @@ loading error is caught and shown as a failure message.
   and clearer control labels.
 - **Added a scroll-aware Go to Top button.** A floating button appears after
   scrolling and returns visitors to the top (with reduced-motion handling).
+- **Added scroll progress indicators.** A slim top bar tracks page progress;
+  the preview dialog tracks iframe scrolling when browser security permits and
+  explains when an external page blocks that access.
 - **Added a Compact view toggle.** Visitors can switch the same filtered posts
   between the standard card grid and a denser, responsive list layout.
 - **Added direct post links and website previews.** View Post opens the

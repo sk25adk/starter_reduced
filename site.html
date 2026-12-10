@@ -23,6 +23,7 @@
     </style>
   </head>
   <body>
+    <div id="page-scroll-progress" class="scroll-progress" role="progressbar" aria-label="Page reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
     <a class="skip-link" href="#content">Skip to posts</a>
     <header class="site-header" id="top">
       <div class="site-header-inner">
@@ -53,9 +54,20 @@
             <input
               id="title-search"
               type="search"
-              placeholder="Search by title..."
-              aria-label="Search posts by title"
+              placeholder="Search titles, descriptions, and content..."
+              aria-label="Search activity titles, excerpts, and content"
             />
+
+
+            <div class="search-hint" id="search-hint" hidden>
+            <label   class="case-toggle" for="case-insensitive-search" >
+              <input  id="case-insensitive-search" type="checkbox" checked />
+              <span>Case-insensitive</span>
+            </label>
+
+</div>
+
+
           </div>
           <label class="sort-control" for="sort-order">
             Sort by
@@ -86,6 +98,8 @@
         </div>
         <button id="post-dialog-close" class="post-dialog-close" type="button" aria-label="Close post">×</button>
       </div>
+      <div id="preview-scroll-progress" class="scroll-progress dialog-scroll-progress" role="progressbar" aria-label="Preview reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Waiting for preview"><span></span></div>
+      <p id="preview-progress-note" class="preview-progress-note" aria-live="polite" hidden></p>
       <div id="post-dialog-content" class="post-dialog-content">
         <iframe
           id="post-website-frame"
@@ -110,10 +124,11 @@
       const POSTS_PER_BATCH = 12;
       const state = {
         db: null,
-        siteFilter: null,
+        siteFilters: new Set(),
         categoryFilters: new Set(),
         recentDays: null,
         titleSearch: '',
+        caseInsensitiveSearch: true,
         sortBy: 'newest',
         siteTitleById: {},
         favorites: new Set(),
@@ -124,6 +139,7 @@
         activeFilterSummary: '',
         categoryLabelByKey: {},
         categoryPickerOpen: false,
+        sitePickerOpen: false,
         postsByKey: new Map(),
         contextPostKey: null,
         contextTrigger: null
@@ -188,7 +204,10 @@
           } else {
             goTopBtn.classList.remove('show');
           }
+          updatePageProgress();
         });
+        window.addEventListener('resize', updatePageProgress);
+        updatePageProgress();
 
         goTopBtn.addEventListener('click', () => {
           window.scrollTo({
@@ -262,6 +281,49 @@
         state.contextPostKey = null;
       }
 
+      function setProgress(progressEl, amount) {
+        const value = Math.max(0, Math.min(100, Math.round(amount)));
+        progressEl.setAttribute('aria-valuenow', String(value));
+        progressEl.querySelector('span').style.transform = `scaleX(${value / 100})`;
+      }
+
+      function updatePageProgress() {
+        const progressEl = document.getElementById('page-scroll-progress');
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        setProgress(progressEl, maxScroll > 0 ? (window.scrollY / maxScroll) * 100 : 0);
+        progressEl.classList.toggle('is-visible', maxScroll > 40 && window.scrollY > 0);
+      }
+
+      function updatePreviewProgress() {
+        if (!document.getElementById('post-dialog').open) return;
+        const frame = document.getElementById('post-website-frame');
+        const progressEl = document.getElementById('preview-scroll-progress');
+        const note = document.getElementById('preview-progress-note');
+        progressEl.removeAttribute('data-unavailable');
+        note.hidden = true;
+        try {
+          const frameWindow = frame.contentWindow;
+          const frameDocument = frameWindow.document;
+          if (!frameDocument || !frameDocument.documentElement) throw new Error('Preview scroll is unavailable');
+          const readProgress = () => {
+            const body = frameDocument.body;
+            const maxScroll = Math.max(frameDocument.documentElement.scrollHeight, body ? body.scrollHeight : 0) - frameWindow.innerHeight;
+            const current = frameWindow.scrollY || frameDocument.documentElement.scrollTop || (body && body.scrollTop) || 0;
+            const value = maxScroll > 0 ? (current / maxScroll) * 100 : 0;
+            setProgress(progressEl, value);
+            progressEl.setAttribute('aria-valuetext', `${Math.round(value)}% through preview`);
+          };
+          frameWindow.addEventListener('scroll', readProgress, { passive: true });
+          frameWindow.addEventListener('resize', readProgress);
+          readProgress();
+        } catch {
+          progressEl.setAttribute('data-unavailable', 'true');
+          progressEl.setAttribute('aria-valuetext', 'Scroll progress is unavailable for this embedded page');
+          note.textContent = 'This external preview does not share its scroll position. Open the page in a new tab to use its own reading controls.';
+          note.hidden = false;
+        }
+      }
+
       function openPostContextMenu(button, x, y) {
         const menu = document.getElementById('post-context-menu');
         const post = state.postsByKey.get(button.dataset.postKey);
@@ -294,6 +356,14 @@
         const menu = document.getElementById('post-context-menu');
         const dialog = document.getElementById('post-dialog');
         const closeDialogButton = document.getElementById('post-dialog-close');
+        document.getElementById('post-website-frame').addEventListener('load', updatePreviewProgress);
+
+        content.addEventListener('error', (event) => {
+          if (!event.target.matches('img.card-image')) return;
+          event.target.hidden = true;
+          const fallback = event.target.nextElementSibling;
+          if (fallback && fallback.classList.contains('card-image-fallback')) fallback.hidden = false;
+        }, true);
 
         content.addEventListener('contextmenu', (event) => {
           const button = event.target.closest('.view-post-btn');
@@ -368,9 +438,9 @@
       function buildQuery() {
         const clauses = ['p.isPublic = 1'];
         const params = [];
-        if (state.siteFilter) {
-          clauses.push('p.site_id = ?');
-          params.push(state.siteFilter);
+        if (state.siteFilters.size) {
+          clauses.push(`p.site_id IN (${Array.from(state.siteFilters, () => '?').join(', ')})`);
+          params.push(...state.siteFilters);
         }
         if (state.categoryFilters.size) {
           const selectedCategories = [];
@@ -392,14 +462,22 @@
           params.push(`-${state.recentDays} days`);
         }
         if (state.titleSearch) {
-          clauses.push('p.title LIKE ?');
-          params.push(`%${state.titleSearch}%`);
+          const searchFields = ['p.title', 'p.excerpt', 'p.content'];
+          if (state.caseInsensitiveSearch) {
+            clauses.push(`(${searchFields.map((field) => `instr(lower(COALESCE(${field}, '')), lower(?)) > 0`).join(' OR ')})`);
+          } else {
+            clauses.push(`(${searchFields.map((field) => `instr(COALESCE(${field}, ''), ?) > 0`).join(' OR ')})`);
+          }
+          params.push(...searchFields.map(() => state.titleSearch));
         }
         let orderBy = 'p.date DESC';
         if (state.sortBy === 'oldest') orderBy = 'p.date ASC';
         if (state.sortBy === 'title') orderBy = 'LOWER(p.title) ASC';
         const sql = `
-          SELECT p.site_id, p.id, p.title, p.date, p.excerpt, p.content, p.link, s.title AS site_title
+          SELECT p.site_id, p.id, p.title, p.date, p.excerpt, p.content, p.link, s.title AS site_title,
+            (SELECT GROUP_CONCAT(t.name, '^^') FROM post_terms pt
+              JOIN terms t ON t.term_id = pt.term_id AND t.site_id = pt.site_id AND t.kind = pt.kind
+              WHERE pt.site_id = p.site_id AND pt.post_id = p.id AND t.kind = 'category') AS category_names
           FROM posts p
           JOIN sites s ON s.site_id = p.site_id
           WHERE ${clauses.join(' AND ')}
@@ -421,57 +499,40 @@
       function renderFilters(sites, categories) {
         const filtersEl = document.getElementById('filters');
         const recentOptions = [7, 14, 30];
-        const siteOptions = sites.map((site) => `
-          <option value="${Loader.escapeHtml(site.site_id)}" ${state.siteFilter === site.site_id ? 'selected' : ''}>
-            ${Loader.escapeHtml(site.title)} (${site.post_count})
-          </option>
-        `);
-        const visibleCategories = state.siteFilter
-          ? categories.filter((category) => category.site_id === state.siteFilter)
-          : categories;
-        const categoryGroups = (state.siteFilter ? sites.filter((site) => site.site_id === state.siteFilter) : sites)
-          .map((site) => {
-            const siteCategories = visibleCategories.filter((category) => category.site_id === site.site_id);
-            if (!siteCategories.length) return '';
-            const options = siteCategories.map((category) => {
-              const key = getCategoryKey(category.site_id, category.term_id);
-              const checked = state.categoryFilters.has(key) ? 'checked' : '';
-              return `
-                <label class="category-option">
-                  <input type="checkbox" value="${Loader.escapeHtml(key)}" ${checked} />
-                  <span>${Loader.escapeHtml(category.name)} <span class="category-count">(${category.count})</span></span>
-                </label>
-              `;
-            });
-            return `
-              <fieldset class="category-site-group">
-                <legend>${Loader.escapeHtml(site.title)}</legend>
-                ${options.join('')}
-              </fieldset>
-            `;
+        const siteOptions = sites.map((site) => `<label class="category-option"><input type="checkbox" value="${Loader.escapeHtml(site.site_id)}" ${state.siteFilters.has(site.site_id) ? 'checked' : ''} /><span>${Loader.escapeHtml(site.title)} <span class="category-count">(${site.post_count})</span></span></label>`).join('');
+        const availableSites = state.siteFilters.size ? sites.filter((site) => state.siteFilters.has(site.site_id)) : sites;
+        const categoryGroups = availableSites.map((site) => {
+          const siteCategories = categories.filter((category) => category.site_id === site.site_id);
+          if (!siteCategories.length) return '';
+          const options = siteCategories.map((category) => {
+            const key = getCategoryKey(category.site_id, category.term_id);
+            return `<label class="category-option"><input type="checkbox" value="${Loader.escapeHtml(key)}" ${state.categoryFilters.has(key) ? 'checked' : ''} /><span>${Loader.escapeHtml(category.name)} <span class="category-count">(${category.count})</span></span></label>`;
           }).join('');
-        const recentOptionsHtml = recentOptions.map((days) => `
-          <option value="${days}" ${state.recentDays === days ? 'selected' : ''}>Last ${days} days</option>
-        `);
+          return `<fieldset class="category-site-group"><legend>${Loader.escapeHtml(site.title)}</legend>${options}</fieldset>`;
+        }).join('');
         const pickerOpen = state.categoryPickerOpen ? 'open' : '';
+        const sitePickerOpen = state.sitePickerOpen ? 'open' : '';
+        const siteSummary = state.siteFilters.size === 0 ? 'All sites' : `${state.siteFilters.size} ${state.siteFilters.size === 1 ? 'site' : 'sites'} selected`;
+        const siteGroupLabel = state.siteFilters.size === 0 ? 'All sites' : `${state.siteFilters.size} selected sites`;
 
         filtersEl.innerHTML = `
           <section class="filter-group" aria-labelledby="site-filter-heading">
             <h3 id="site-filter-heading">Site</h3>
-            <label class="filter-control-label" for="site-filter">Source site</label>
-            <select id="site-filter" class="filter-select">
-              <option value="" ${state.siteFilter === null ? 'selected' : ''}>All sites</option>
-              ${siteOptions.join('')}
-            </select>
+            <span class="filter-control-label">Source sites</span>
+            <details id="site-picker" class="category-picker" ${sitePickerOpen}>
+              <summary id="site-picker-summary">${Loader.escapeHtml(siteSummary)}</summary>
+              <div class="category-options">
+                <fieldset class="category-site-group"><legend>${Loader.escapeHtml(siteGroupLabel)}</legend>${siteOptions || '<p class="category-empty">No source sites available.</p>'}</fieldset>
+                <button id="clear-site-filters" class="link-like-button category-clear" type="button" ${state.siteFilters.size ? '' : 'disabled'}>Clear site selections</button>
+              </div>
+            </details>
           </section>
           <section class="filter-group" aria-labelledby="category-filter-heading">
             <h3 id="category-filter-heading">Categories</h3>
             <p class="filter-hint" id="category-filter-hint">Choose one or more categories. A post can match any selected category.</p>
             <details id="category-picker" class="category-picker" aria-describedby="category-filter-hint" ${pickerOpen}>
               <summary id="category-picker-summary">All categories</summary>
-              <div class="category-options" id="category-options">
-                ${categoryGroups || '<p class="category-empty">No categories available for this site.</p>'}
-              </div>
+              <div class="category-options" id="category-options">${categoryGroups || '<p class="category-empty">No categories available for the selected sites.</p>'}</div>
             </details>
             <button id="clear-category-filters" class="link-like-button category-clear" type="button" disabled>Clear category selections</button>
           </section>
@@ -480,55 +541,54 @@
             <label class="filter-control-label" for="date-filter">Show posts from</label>
             <select id="date-filter" class="filter-select">
               <option value="" ${state.recentDays === null ? 'selected' : ''}>Any time</option>
-              ${recentOptionsHtml.join('')}
+              ${recentOptions.map((days) => `<option value="${days}" ${state.recentDays === days ? 'selected' : ''}>Last ${days} days</option>`).join('')}
             </select>
-          </section>
-        `;
+          </section>`;
 
-        document.getElementById('site-filter').addEventListener('change', (event) => {
-          state.siteFilter = event.target.value || null;
-          if (state.siteFilter) {
-            state.categoryFilters = new Set(Array.from(state.categoryFilters).filter((key) => key.startsWith(`${state.siteFilter}:`)));
+        const sitePicker = document.getElementById('site-picker');
+        sitePicker.addEventListener('toggle', () => { state.sitePickerOpen = sitePicker.open; });
+        sitePicker.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => checkbox.addEventListener('change', () => {
+          state.siteFilters = new Set(Array.from(sitePicker.querySelectorAll('input:checked'), (input) => input.value));
+          if (state.siteFilters.size) {
+            state.categoryFilters = new Set(Array.from(state.categoryFilters).filter((key) => state.siteFilters.has(key.split(':')[0])));
           }
-          state.categoryPickerOpen = false;
+          state.sitePickerOpen = true;
           renderFilters(sites, categories);
           renderPosts();
-          document.getElementById('site-filter').focus();
+          document.getElementById('site-picker').querySelector('input:checked, input')?.focus();
+        }));
+        document.getElementById('clear-site-filters').addEventListener('click', () => {
+          state.siteFilters.clear();
+          state.sitePickerOpen = true;
+          renderFilters(sites, categories);
+          renderPosts();
+          document.getElementById('site-picker-summary').focus();
         });
 
         const categoryPicker = document.getElementById('category-picker');
-        categoryPicker.addEventListener('toggle', () => {
-          state.categoryPickerOpen = categoryPicker.open;
-        });
-        categoryPicker.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
-          checkbox.addEventListener('change', () => {
-            state.categoryFilters = new Set(Array.from(
-              categoryPicker.querySelectorAll('input[type="checkbox"]:checked'),
-              (input) => input.value
-            ));
-            updateCategoryPickerSummary();
-            renderPosts();
-          });
-        });
+        categoryPicker.addEventListener('toggle', () => { state.categoryPickerOpen = categoryPicker.open; });
+        categoryPicker.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => checkbox.addEventListener('change', () => {
+          state.categoryFilters = new Set(Array.from(categoryPicker.querySelectorAll('input:checked'), (input) => input.value));
+          updateCategoryPickerSummary();
+          renderPosts();
+        }));
         document.getElementById('clear-category-filters').addEventListener('click', () => {
           state.categoryFilters.clear();
-          categoryPicker.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
-            checkbox.checked = false;
-          });
+          categoryPicker.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => { checkbox.checked = false; });
           updateCategoryPickerSummary();
           renderPosts();
         });
-
         document.getElementById('date-filter').addEventListener('change', (event) => {
           state.recentDays = event.target.value ? Number(event.target.value) : null;
           renderPosts();
         });
         updateCategoryPickerSummary();
-      }
-      function renderPostCard(row) {
+        document.getElementById('site-picker-summary').setAttribute('aria-label', `${siteSummary}. Select source sites`);
+      }      function renderPostCard(row) {
         const postKey = getPostKey(row.site_id, row.id);
         const isFavorite = state.favorites.has(postKey);
         const image = firstImageSrc(row.content);
+        const categoryBadges = (row.category_names || '').split('^^').filter(Boolean);
         const postUrl = safePostUrl(row.link, false);
         const description = row.excerpt && row.excerpt.trim()
           ? row.excerpt
@@ -536,7 +596,13 @@
 
         return `
           <article class="card">
-            <div class="card-actions">
+            <div class="card-topline">
+              <div class="badges category-badges">
+                ${categoryBadges.length
+                  ? categoryBadges.map((category) => `<span class="pill category-tag">${Loader.escapeHtml(category)}</span>`).join('')
+                  : '<span class="pill category-tag category-tag-empty">Uncategorised</span>'}
+              </div>
+              <div class="card-actions">
               <button
                 type="button"
                 class="favorite-btn ${isFavorite ? 'active' : ''}"
@@ -544,9 +610,12 @@
                 aria-pressed="${isFavorite ? 'true' : 'false'}"
                 aria-label="${isFavorite ? 'Remove from favorites' : 'Add to favorites'}"
               >${isFavorite ? '★ Saved' : '☆ Save'}</button>
+              </div>
             </div>
-            ${image ? `<img src="${Loader.escapeHtml(image)}" alt="" loading="lazy" />` : ''}
-            <div class="badges"><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
+            ${image
+              ? `<img class="card-image" src="${Loader.escapeHtml(image)}" alt="" loading="lazy" /><div class="card-image-fallback" role="img" aria-label="Post image unavailable" hidden><span>Image unavailable</span></div>`
+              : '<div class="card-image-fallback" role="img" aria-label="No post image available"><span>No image available</span></div>'}
+            <div class="badges source-badge"><span class="pill site">${Loader.escapeHtml(row.site_title)}</span></div>
             <h2>${Loader.escapeHtml(row.title || '(untitled)')}</h2>
             <div class="meta">${Loader.escapeHtml(Loader.formatDate(row.date))}</div>
             <p>${Loader.escapeHtml(description)}</p>
@@ -602,6 +671,7 @@
           : `${shownLabel}.`;
 
         const remaining = total - state.renderedCount;
+        updatePageProgress();
         loadMoreBtn.hidden = remaining === 0;
         if (remaining > 0) {
           loadMoreBtn.textContent = `Load ${Math.min(remaining, POSTS_PER_BATCH)} more posts`;
@@ -642,9 +712,9 @@
         favoritesToggleEl.classList.toggle('active', state.showFavoritesOnly);
 
         const filterParts = [];
-        if (state.siteFilter) {
-          const siteLabel = state.siteTitleById[state.siteFilter] || state.siteFilter;
-          filterParts.push(siteLabel);
+        if (state.siteFilters.size) {
+          const siteLabels = Array.from(state.siteFilters, (siteId) => state.siteTitleById[siteId] || siteId);
+          filterParts.push(`Sites: ${siteLabels.join(', ')}`);
         }
         if (state.categoryFilters.size) {
           const selectedLabels = Array.from(state.categoryFilters)
@@ -652,7 +722,7 @@
           filterParts.push(`Categories: ${selectedLabels.join(', ')}`);
         }
         if (state.recentDays) filterParts.push(`Last ${state.recentDays} days`);
-        if (state.titleSearch) filterParts.push(`Title contains "${state.titleSearch}"`);
+        if (state.titleSearch) filterParts.push(`Content contains "${state.titleSearch}"${state.caseInsensitiveSearch ? ' (case-insensitive)' : ' (case-sensitive)'}`);
         if (state.showFavoritesOnly) filterParts.push('Favorites only');
 
         state.currentRows = rows;
@@ -739,6 +809,11 @@
             renderPosts();
           });
 
+          document.getElementById('case-insensitive-search').addEventListener('change', (event) => {
+            state.caseInsensitiveSearch = event.target.checked;
+            renderPosts();
+          });
+
           const sortOrderEl = document.getElementById('sort-order');
           sortOrderEl.addEventListener('change', () => {
             state.sortBy = sortOrderEl.value;
@@ -747,7 +822,7 @@
 
           const clearFiltersEl = document.getElementById('clear-filters');
           clearFiltersEl.addEventListener('click', () => {
-            state.siteFilter = null;
+            state.siteFilters.clear();
             state.categoryFilters.clear();
             state.recentDays = null;
             state.titleSearch = '';
