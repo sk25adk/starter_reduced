@@ -95,6 +95,16 @@
       </section>
     </main>
     <button id="go-top-btn" class="go-top-btn" type="button" aria-label="Go to top"><h1>🔝</h1></button>
+    <aside id="cookie-consent" class="cookie-consent" role="dialog" aria-labelledby="cookie-consent-title" aria-describedby="cookie-consent-description" hidden>
+      <div class="cookie-consent-copy">
+        <h2 id="cookie-consent-title">Your privacy choices</h2>
+        <p id="cookie-consent-description">This site does not use analytics or advertising cookies. It stores saved activities and your theme preference in this browser. Choose whether to allow optional cookies if they are added later; your choice is saved in this browser.</p>
+      </div>
+      <div class="cookie-consent-actions">
+        <button id="accept-cookies" type="button">Accept optional cookies</button>
+        <button id="decline-cookies" type="button">Decline optional cookies</button>
+      </div>
+    </aside>
     <dialog id="post-dialog" class="post-dialog" aria-labelledby="post-dialog-title">
       <div class="post-dialog-header">
         <div>
@@ -151,6 +161,20 @@
       };
       const THEME_KEY = 'preferred-theme';
       const FAVORITES_KEY = 'favorite-posts';
+      const COOKIE_CONSENT_KEY = 'optional-cookie-consent';
+
+      function initializeCookieConsent() {
+        const banner = document.getElementById('cookie-consent');
+        if (localStorage.getItem(COOKIE_CONSENT_KEY)) return;
+
+        banner.hidden = false;
+        const saveChoice = (choice) => {
+          localStorage.setItem(COOKIE_CONSENT_KEY, choice);
+          banner.hidden = true;
+        };
+        document.getElementById('accept-cookies').addEventListener('click', () => saveChoice('accepted'));
+        document.getElementById('decline-cookies').addEventListener('click', () => saveChoice('declined'));
+      }
 
       function getPostKey(siteId, postId) {
         return `${siteId}:${postId}`;
@@ -1245,6 +1269,7 @@
       }
 
       initializeTheme();
+      initializeCookieConsent();
       initializeGoTopButton();
       initializeFavorites();
       initializePostInteractions();
