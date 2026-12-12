@@ -143,6 +143,30 @@ body {
   transform: translateY(-7px) rotate(-45deg);
 }
 
+.site-nav .browse-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--button-border);
+  border-radius: 999px;
+  background: var(--button-bg);
+  color: var(--button-text);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.site-nav .browse-link:hover {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--text);
+  text-decoration: none;
+}
+
 .site-nav a {
   color: var(--green);
   font-weight: 700;
@@ -1384,6 +1408,7 @@ h1 {
   .site-nav a {
     display: flex;
     align-items: center;
+    justify-content: center;
     width: 100%;
     min-height: 44px;
     padding: 8px 10px;
