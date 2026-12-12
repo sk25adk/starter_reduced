@@ -29,10 +29,15 @@
     <header class="site-header" id="top">
       <div class="site-header-inner">
         <a class="site-brand" href="#top"><span class="site-brand-emoji" aria-hidden="true">🍃</span><span>Days Out in Herts</span></a>
-        <nav class="site-nav" aria-label="Main navigation">
-          <a href="#content">Browse</a>
-        </nav>
-        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme">Dark mode</button>
+        <button id="menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open navigation menu">
+          <span></span><span></span><span></span>
+        </button>
+        <div id="site-menu" class="site-menu">
+          <nav class="site-nav" aria-label="Main navigation">
+            <a href="#content">Browse</a>
+          </nav>
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme">Dark mode</button>
+        </div>
       </div>
     </header>
     <main id="main-content">
@@ -219,6 +224,33 @@
           const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
           const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
           setTheme(nextTheme);
+        });
+      }
+
+      function initializeMobileMenu() {
+        const menuToggle = document.getElementById('menu-toggle');
+        const siteMenu = document.getElementById('site-menu');
+        const setOpen = (open) => {
+          siteMenu.classList.toggle('is-open', open);
+          menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          menuToggle.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+        };
+
+        menuToggle.addEventListener('click', () => {
+          setOpen(menuToggle.getAttribute('aria-expanded') !== 'true');
+        });
+        siteMenu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+        document.addEventListener('click', (event) => {
+          if (!siteMenu.contains(event.target) && !menuToggle.contains(event.target)) setOpen(false);
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+            setOpen(false);
+            menuToggle.focus();
+          }
+        });
+        window.matchMedia('(min-width: 600px)').addEventListener('change', (event) => {
+          if (event.matches) setOpen(false);
         });
       }
 
@@ -1273,6 +1305,7 @@
       }
 
       initializeTheme();
+      initializeMobileMenu();
       initializeCookieConsent();
       initializeGoTopButton();
       initializeFavorites();
