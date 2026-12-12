@@ -498,10 +498,13 @@ h1 {
 .compact-view .card {
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto auto 1fr;
+  grid-template-rows: repeat(5, auto);
   column-gap: 14px;
+  row-gap: 8px;
+  align-content: start;
   align-items: start;
   min-height: 132px;
+  height: auto;
   padding: 14px;
 }
 
@@ -554,17 +557,6 @@ h1 {
   align-self: end;
   min-width: 120px;
   margin: 0;
-}
-
-.compact-view .card:not(:has(img)) .badges,
-.compact-view .card:not(:has(img)) h2,
-.compact-view .card:not(:has(img)) .meta,
-.compact-view .card:not(:has(img)) > p {
-  grid-column: 1 / 3;
-}
-
-.compact-view .card:not(:has(img)) .view-post-btn {
-  grid-column: 3;
 }
 
 /* Pill: small rounded label/button, e.g. for filters or tags. */
@@ -1453,12 +1445,9 @@ h1 {
   .compact-view .card .view-post-btn {
     grid-column: 1 / 3;
     grid-row: 6;
-    justify-self: end;
-    margin-top: 8px;
-  }
-
-  .compact-view .card:not(:has(img)) .view-post-btn {
-    grid-column: 1 / 3;
+    justify-self: stretch;
+    width: 100%;
+    margin: 0;
   }
 
   .post-dialog {
@@ -1589,10 +1578,6 @@ h1 {
 .compact-view .card .card-topline .card-actions {
   grid-column: auto;
   grid-row: auto;
-}
-
-.compact-view .card:not(:has(img)) .category-badges {
-  grid-column: auto;
 }
 
 .scroll-progress {
