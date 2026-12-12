@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-labelledby="title">
-  <title id="title">Days Out in Herts</title>
-  <circle cx="24" cy="24" r="23" fill="#285e3b"/>
-  <path d="M24 6.5c-7.2 0-13 5.8-13 13 0 9.6 13 22 13 22s13-12.4 13-22c0-7.2-5.8-13-13-13Z" fill="#f5f4e9"/>
-  <path d="M23.8 29.7c-5.4-1.8-7.6-5.5-7.1-10.5 5.1.2 9 2.2 10.1 6.9 1.1-5.8 4.5-8.5 9.2-9.2-.1 7.6-4.2 13.1-12.2 13.6v5.1h-2v-5.9Z" fill="#285e3b"/>
-  <path d="M23.7 28.5c-1.4-3.2-3.4-5.5-6.1-7.3m6.5 7.1c2-3.3 4.8-5.7 8-7.2" fill="none" stroke="#a5d5af" stroke-linecap="round" stroke-width="1.6"/>
-</svg>
