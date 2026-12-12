@@ -697,7 +697,43 @@ h1 {
 }
 
 .result-count {
-  flex: 1 1 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.result-view-toggle {
+  display: inline-grid;
+  flex: 0 0 44px;
+  width: 44px;
+  min-height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.result-view-toggle:hover {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.result-view-toggle svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.result-view-toggle svg circle {
+  fill: currentColor;
+  stroke: none;
 }
 
 .active-filter-chips {
