@@ -107,6 +107,27 @@ body {
   line-height: 1;
 }
 
+.site-brand-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.15;
+}
+
+.site-brand-name {
+  color: var(--text);
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.site-brand-tagline {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
 .site-menu {
   display: contents;
 }
@@ -1432,6 +1453,7 @@ h1 {
   .site-brand {
     grid-column: 1;
     grid-row: 1;
+    min-width: 0;
     font-size: 1rem;
   }
 
