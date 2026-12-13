@@ -55,7 +55,7 @@
       </section>
 
       <section class="post-controls-section" aria-labelledby="post-controls-heading">
-        <h2 id="post-controls-heading">Search and display</h2>
+        <h2 id="post-controls-heading">Search</h2>
         <div class="controls-row">
           <div class="search-row">
             <input
@@ -800,7 +800,7 @@
           const returnPostKey = dialog._returnFocus && dialog._returnFocus.dataset.postKey;
           if (dialog._refreshFavoritesOnClose) {
             renderPosts(true);
-            const focusTarget = Array.from(content.querySelectorAll('.view-post-btn, .favorite-btn')).find((button) => button.dataset.postKey === returnPostKey || button.dataset.favoriteKey === returnPostKey);
+            const focusTarget = Array.from(content.querySelectorAll('.preview-post-btn, .view-post-btn, .favorite-btn')).find((button) => button.dataset.postKey === returnPostKey || button.dataset.favoriteKey === returnPostKey);
             (focusTarget || content).focus();
           } else if (dialog._returnFocus && dialog._returnFocus.isConnected) {
             dialog._returnFocus.focus();
@@ -1037,21 +1037,24 @@
               </div>
             </div>
             <p>${highlightEscapedText(description)}</p>
-            ${postUrl ? `
-              <a
-                class="view-post-btn"
-                href="${Loader.escapeHtml(postUrl)}"
-                target="_blank"
-                rel="noopener noreferrer"
-                data-post-key="${Loader.escapeHtml(postKey)}"
-                aria-haspopup="menu"
-                aria-expanded="false"
-                aria-controls="post-context-menu"
-                title="Read the stored post or open the original page"
-              >View Post</a>
-            ` : `
-              <button type="button" class="view-post-btn" disabled>Post unavailable</button>
-            `}
+            <div class="card-post-actions">
+              <button type="button" class="preview-post-btn" data-post-key="${Loader.escapeHtml(postKey)}" aria-label="Preview ${Loader.escapeHtml(row.title || 'post')}"><span class="post-action-icon" aria-hidden="true">👁️</span><span>Preview</span></button>
+              ${postUrl ? `
+                <a
+                  class="view-post-btn"
+                  href="${Loader.escapeHtml(postUrl)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-post-key="${Loader.escapeHtml(postKey)}"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-controls="post-context-menu"
+                  title="Open the original post in a new tab"
+                ><span class="post-action-icon" aria-hidden="true">🌐</span><span>View Post</span></a>
+              ` : `
+                <button type="button" class="view-post-btn" disabled><span class="post-action-icon" aria-hidden="true">🌐</span><span>Unavailable</span></button>
+              `}
+            </div>
           </article>
         `;
       }
@@ -1079,6 +1082,14 @@
             }
             saveFavorites();
             renderPosts(true);
+          });
+        });
+
+        contentEl.querySelectorAll('.preview-post-btn:not([data-bound])').forEach((button) => {
+          button.dataset.bound = 'true';
+          button.addEventListener('click', () => {
+            const post = state.postsByKey.get(button.dataset.postKey);
+            if (post) openPostDialog(post, button);
           });
         });
 
