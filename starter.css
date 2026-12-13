@@ -203,6 +203,20 @@ body {
   line-height: 1;
 }
 
+.saved-nav-count {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
 .site-nav .browse-link:hover,
 .site-nav .saved-nav:hover {
   border-color: var(--green);
@@ -215,6 +229,11 @@ body {
   border-color: var(--green);
   background: var(--green);
   color: var(--primary-text);
+}
+
+.site-nav .saved-nav.active .saved-nav-count {
+  background: var(--panel);
+  color: var(--green);
 }
 
 .site-nav a {

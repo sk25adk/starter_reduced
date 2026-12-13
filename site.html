@@ -35,7 +35,7 @@
         <div id="site-menu" class="site-menu">
           <nav class="site-nav" aria-label="Main navigation">
             <a class="browse-link" href="#content"><span aria-hidden="true">🔎</span><span>Browse</span></a>
-            <button id="saved-nav" class="saved-nav" type="button" aria-label="Show saved activities" aria-pressed="false"><span class="saved-nav-icon" aria-hidden="true">♥</span><span>Saved</span></button>
+            <button id="saved-nav" class="saved-nav" type="button" aria-label="Show saved activities" aria-pressed="false"><span class="saved-nav-icon" aria-hidden="true">♥</span><span>Saved</span><span id="saved-nav-count" class="saved-nav-count" aria-hidden="true">0</span></button>
           </nav>
           <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme">Dark mode</button>
         </div>
@@ -212,6 +212,18 @@
 
       function initializeFavorites() {
         state.favorites = loadFavorites();
+        updateSavedNav();
+      }
+
+      function updateSavedNav() {
+        const savedNav = document.getElementById('saved-nav');
+        const count = state.favorites.size;
+        savedNav.querySelector('.saved-nav-count').textContent = count.toLocaleString();
+        savedNav.setAttribute('aria-pressed', state.showFavoritesOnly ? 'true' : 'false');
+        savedNav.classList.toggle('active', state.showFavoritesOnly);
+        savedNav.setAttribute('aria-label', state.showFavoritesOnly
+          ? `Show all activities; ${count} ${count === 1 ? 'saved activity' : 'saved activities'}`
+          : `Show ${count} saved ${count === 1 ? 'activity' : 'activities'}`);
       }
 
       function setTheme(theme) {
@@ -737,6 +749,7 @@
           if (isSaved) state.favorites.delete(postKey);
           else state.favorites.add(postKey);
           saveFavorites();
+          updateSavedNav();
           const saved = !isSaved;
           event.currentTarget.textContent = saved ? 'Saved' : 'Save';
           event.currentTarget.setAttribute('aria-pressed', String(saved));
@@ -1170,7 +1183,6 @@
           ? Math.max(POSTS_PER_BATCH, state.renderedCount)
           : POSTS_PER_BATCH;
         const favoritesToggleEl = document.getElementById('favorites-toggle');
-        const savedNavEl = document.getElementById('saved-nav');
         const compactViewToggleEl = document.getElementById('compact-view-toggle');
         contentEl.classList.toggle('compact-view', state.compactView);
         compactViewToggleEl.innerHTML = state.compactView
@@ -1191,9 +1203,7 @@
         favoritesToggleEl.textContent = state.showFavoritesOnly ? 'Favorites only: On' : 'Favorites only: Off';
         favoritesToggleEl.setAttribute('aria-pressed', state.showFavoritesOnly ? 'true' : 'false');
         favoritesToggleEl.classList.toggle('active', state.showFavoritesOnly);
-        savedNavEl.setAttribute('aria-pressed', state.showFavoritesOnly ? 'true' : 'false');
-        savedNavEl.classList.toggle('active', state.showFavoritesOnly);
-        savedNavEl.setAttribute('aria-label', state.showFavoritesOnly ? 'Show all activities' : 'Show saved activities');
+        updateSavedNav();
 
         state.currentRows = rows;
         state.renderedCount = 0;
