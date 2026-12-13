@@ -2436,8 +2436,8 @@ body {
 
 .activity-carousel {
   min-width: 0;
-  margin: 0 0 24px;
-  padding: 18px;
+  margin: 0 0 20px;
+  padding: 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--panel);
@@ -2452,7 +2452,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .carousel-header h2 {
@@ -2537,21 +2537,93 @@ body {
   gap: 0;
   width: 100%;
   min-width: 0;
-  padding: 2px 0 10px;
+  padding: 2px 0 6px;
 }
 
 .carousel-track > .card {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
   flex: 0 0 100%;
   width: 100%;
   height: auto;
   min-width: 0;
+  gap: 6px 14px;
+  padding: 12px;
+  padding-bottom: 12px;
   scroll-snap-align: start;
+}
+
+.carousel-track > .card .card-topline {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-items: center;
+  margin: 0;
+}
+
+.carousel-track > .card img.card-image,
+.carousel-track > .card .card-image-fallback {
+  grid-column: 1;
+  grid-row: 2 / 6;
+  align-self: center;
+  width: 100%;
+  height: 140px;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  margin: 0;
+  object-fit: cover;
+}
+
+.carousel-track > .card .source-badge {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 0;
+}
+
+.carousel-track > .card h2 {
+  display: -webkit-box;
+  grid-column: 2;
+  grid-row: 3;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.carousel-track > .card .reading-meta {
+  grid-column: 2;
+  grid-row: 4;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.carousel-track > .card > p {
+  display: -webkit-box;
+  grid-column: 2;
+  grid-row: 5;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.carousel-track > .card .card-post-actions {
+  position: static;
+  grid-column: 2;
+  grid-row: 6;
+  align-self: end;
 }
 
 @media (max-width: 599px) {
   .activity-carousel {
-    padding: 14px;
-    margin-bottom: 18px;
+    padding: 10px;
+    margin-bottom: 14px;
   }
 
   .carousel-header {
@@ -2576,6 +2648,35 @@ body {
     min-width: 58px;
     padding-inline: 8px;
     font-size: 0.76rem;
+  }
+
+  .carousel-track > .card {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 5px 10px;
+    padding: 10px;
+    padding-bottom: 10px;
+  }
+
+  .carousel-track > .card img.card-image,
+  .carousel-track > .card .card-image-fallback {
+    height: 112px;
+  }
+
+  .carousel-track > .card .reading-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .carousel-track > .card .card-post-actions {
+    grid-column: 1 / -1;
+    grid-row: 6;
+  }
+
+  .carousel-track > .card .card-post-actions .preview-post-btn,
+  .carousel-track > .card .card-post-actions .view-post-btn {
+    min-height: 40px;
+    padding: 6px 8px;
   }
 }
 
