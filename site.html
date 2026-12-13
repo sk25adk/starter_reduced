@@ -85,7 +85,6 @@
             </select>
           </label>
           <button id="favorites-toggle" class="clear-filters-btn" type="button" aria-label="Show only favorite posts" aria-pressed="false">Favorites only: Off</button>
-          <button id="clear-filters" class="clear-filters-btn" type="button" aria-label="Clear all filters">Clear filters</button>
         </div>
       </section>
 
@@ -168,6 +167,7 @@
       const THEME_KEY = 'preferred-theme';
       const FAVORITES_KEY = 'favorite-posts';
       const COOKIE_CONSENT_KEY = 'optional-cookie-consent';
+      let clearAllFilters = null;
 
       function initializeCookieConsent() {
         const banner = document.getElementById('cookie-consent');
@@ -1162,7 +1162,7 @@
           const emptyClearBtn = document.getElementById('empty-clear-filters');
           if (emptyClearBtn) {
             emptyClearBtn.addEventListener('click', () => {
-              document.getElementById('clear-filters').click();
+              clearAllFilters?.();
             });
           }
           return;
@@ -1228,8 +1228,7 @@
             renderPosts();
           });
 
-          const clearFiltersEl = document.getElementById('clear-filters');
-          clearFiltersEl.addEventListener('click', () => {
+          clearAllFilters = () => {
             state.siteFilters.clear();
             state.categoryFilters.clear();
             state.recentDays = null;
@@ -1238,10 +1237,10 @@
             titleSearchEl.value = '';
             renderFilters(sites, categories);
             renderPosts();
-          });
+          };
 
           document.getElementById('clear-active-filters').addEventListener('click', () => {
-            clearFiltersEl.click();
+            clearAllFilters();
             titleSearchEl.focus();
           });
 

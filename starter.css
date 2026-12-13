@@ -1563,10 +1563,6 @@ h1 {
     overflow-wrap: anywhere;
   }
 
-  .post-controls-section #clear-filters {
-    grid-column: 1 / -1;
-  }
-
   .compact-view .card {
     grid-template-columns: 84px minmax(0, 1fr);
     column-gap: 10px;
