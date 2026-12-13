@@ -48,6 +48,22 @@
       </section>
       <div class="status-line" id="status-line">Loading...</div>
 
+      <section id="activity-carousel" class="activity-carousel" aria-labelledby="activity-carousel-title" hidden>
+        <div class="carousel-header">
+          <div>
+            <h2 id="activity-carousel-title">Discover activities</h2>
+            <p id="activity-carousel-description">A few ideas to get you started.</p>
+          </div>
+          <div class="carousel-controls" aria-label="Carousel controls">
+            <button id="carousel-previous" type="button" aria-label="Previous activities" title="Previous activities">‹</button>
+            <button id="carousel-next" type="button" aria-label="Next activities" title="Next activities">›</button>
+          </div>
+        </div>
+        <div id="activity-carousel-viewport" class="carousel-viewport" tabindex="0" aria-label="Recommended activities">
+          <div id="activity-carousel-track" class="carousel-track"></div>
+        </div>
+      </section>
+
       <section class="filter-section" aria-labelledby="filter-heading">
         <details class="section-disclosure" id="discovery-filter-disclosure" open>
           <summary class="section-disclosure-summary"><span class="section-disclosure-title" id="filter-heading">Discovery filters</span></summary>
@@ -158,6 +174,7 @@
         sortBy: 'newest',
         siteTitleById: {},
         favorites: new Set(),
+        allPublicPosts: [],
         showFavoritesOnly: false,
         compactView: false,
         currentRows: [],
@@ -340,8 +357,15 @@
       // so cards get a photo without needing to render the full WordPress markup.
       function firstImageSrc(html) {
         if (!html) return null;
-        const match = html.match(/<img\b[^>]*\bsrc="([^"]+)"/i);
-        return match ? match[1] : null;
+        const imageTags = html.match(/<img\b[^>]*>/gi) || [];
+        for (const imageTag of imageTags) {
+          for (const attribute of ['src', 'data-src', 'data-lazy-src']) {
+            const match = imageTag.match(new RegExp(`\\b${attribute}\\s*=\\s*(?:"([^"]+)"|'([^']+)'|([^\\s>]+))`, 'i'));
+            const source = match && (match[1] || match[2] || match[3]);
+            if (source) return source;
+          }
+        }
+        return null;
       }
 
       function safePostUrl(value, allowMailto) {
@@ -673,6 +697,12 @@
         state.contextPostKey = null;
       }
 
+      function findPublicPostByKey(postKey) {
+        return state.postsByKey.get(postKey)
+          || state.allPublicPosts.find((post) => getPostKey(post.site_id, post.id) === postKey)
+          || null;
+      }
+
       function setProgress(progressEl, amount) {
         const value = Math.max(0, Math.min(100, Math.round(amount)));
         progressEl.setAttribute('aria-valuenow', String(value));
@@ -697,7 +727,7 @@
       }
       function openPostContextMenu(button, x, y) {
         const menu = document.getElementById('post-context-menu');
-        const post = state.postsByKey.get(button.dataset.postKey);
+        const post = findPublicPostByKey(button.dataset.postKey);
         if (!post) return;
 
         closePostContextMenu(false);
@@ -724,6 +754,7 @@
 
       function initializePostInteractions() {
         const content = document.getElementById('content');
+        const carouselTrack = document.getElementById('activity-carousel-track');
         const menu = document.getElementById('post-context-menu');
         const dialog = document.getElementById('post-dialog');
         const closeDialogButton = document.getElementById('post-dialog-close');
@@ -774,30 +805,32 @@
           if (copied) event.currentTarget.focus();
         });
 
-        content.addEventListener('error', (event) => {
-          if (!event.target.matches('img.card-image')) return;
-          event.target.hidden = true;
-          const fallback = event.target.nextElementSibling;
-          if (fallback && fallback.classList.contains('card-image-fallback')) fallback.hidden = false;
-        }, true);
+        [content, carouselTrack].forEach((cardContainer) => {
+          cardContainer.addEventListener('error', (event) => {
+            if (!event.target.matches('img.card-image')) return;
+            event.target.hidden = true;
+            const fallback = event.target.nextElementSibling;
+            if (fallback && fallback.classList.contains('card-image-fallback')) fallback.hidden = false;
+          }, true);
 
-        content.addEventListener('contextmenu', (event) => {
-          const button = event.target.closest('.view-post-btn');
-          if (!button) return;
-          event.preventDefault();
-          openPostContextMenu(button, event.clientX, event.clientY);
-        });
+          cardContainer.addEventListener('contextmenu', (event) => {
+            const button = event.target.closest('.view-post-btn');
+            if (!button) return;
+            event.preventDefault();
+            openPostContextMenu(button, event.clientX, event.clientY);
+          });
 
-        content.addEventListener('keydown', (event) => {
-          const button = event.target.closest('.view-post-btn');
-          if (!button || !((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu')) return;
-          event.preventDefault();
-          const rect = button.getBoundingClientRect();
-          openPostContextMenu(button, rect.left, rect.bottom);
+          cardContainer.addEventListener('keydown', (event) => {
+            const button = event.target.closest('.view-post-btn');
+            if (!button || !((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu')) return;
+            event.preventDefault();
+            const rect = button.getBoundingClientRect();
+            openPostContextMenu(button, rect.left, rect.bottom);
+          });
         });
 
         document.getElementById('context-view-post').addEventListener('click', () => {
-          const post = state.postsByKey.get(state.contextPostKey);
+          const post = findPublicPostByKey(state.contextPostKey);
           const trigger = state.contextTrigger;
           closePostContextMenu(false);
           if (post) openPostDialog(post, trigger);
@@ -848,7 +881,10 @@
           const returnPostKey = dialog._returnFocus && dialog._returnFocus.dataset.postKey;
           if (dialog._refreshFavoritesOnClose) {
             renderPosts(true);
-            const focusTarget = Array.from(content.querySelectorAll('.preview-post-btn, .view-post-btn, .favorite-btn')).find((button) => button.dataset.postKey === returnPostKey || button.dataset.favoriteKey === returnPostKey);
+            renderActivityCarousel();
+            const cardActions = Array.from(content.querySelectorAll('.preview-post-btn, .view-post-btn, .favorite-btn'))
+              .concat(Array.from(document.getElementById('activity-carousel-track').querySelectorAll('.preview-post-btn, .view-post-btn, .favorite-btn')));
+            const focusTarget = cardActions.find((button) => button.dataset.postKey === returnPostKey || button.dataset.favoriteKey === returnPostKey);
             (focusTarget || content).focus();
           } else if (dialog._returnFocus && dialog._returnFocus.isConnected) {
             dialog._returnFocus.focus();
@@ -1024,7 +1060,6 @@
           }
           state.sitePickerOpen = true;
           renderFilters(sites, categories);
-          initializeFilterPickerDismissals();
           renderPosts();
           document.getElementById('site-picker').querySelector('input:checked, input')?.focus();
         }));
@@ -1121,6 +1156,126 @@
         `;
       }
 
+      function loadAllPublicPosts() {
+        return rowsToObjects(state.db.exec(`
+          SELECT p.site_id, p.id, p.title, p.date, p.excerpt, p.content, p.link, s.title AS site_title,
+            (SELECT GROUP_CONCAT(t.name, '^^') FROM post_terms pt
+              JOIN terms t ON t.term_id = pt.term_id AND t.site_id = pt.site_id AND t.kind = pt.kind
+              WHERE pt.site_id = p.site_id AND pt.post_id = p.id AND t.kind = 'category') AS category_names,
+            (SELECT GROUP_CONCAT(pt.site_id || ':' || pt.term_id, '^^') FROM post_terms pt
+              JOIN terms t ON t.term_id = pt.term_id AND t.site_id = pt.site_id AND t.kind = pt.kind
+              WHERE pt.site_id = p.site_id AND pt.post_id = p.id AND t.kind = 'category') AS category_keys
+          FROM posts p
+          JOIN sites s ON s.site_id = p.site_id
+          WHERE p.isPublic = 1
+        `));
+      }
+
+      function shufflePosts(posts) {
+        const shuffled = posts.slice();
+        for (let index = shuffled.length - 1; index > 0; index -= 1) {
+          const randomIndex = Math.floor(Math.random() * (index + 1));
+          [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+        }
+        return shuffled;
+      }
+
+      function getActivityCarouselPosts() {
+        const savedPosts = state.allPublicPosts.filter((post) => state.favorites.has(getPostKey(post.site_id, post.id)));
+        const availablePosts = savedPosts.length
+          ? state.allPublicPosts.filter((post) => !state.favorites.has(getPostKey(post.site_id, post.id)))
+          : state.allPublicPosts;
+        const imagePosts = availablePosts.filter((post) => Boolean(firstImageSrc(post.content)));
+        const selected = [];
+        const selectedKeys = new Set();
+        const addPosts = (posts) => {
+          for (const post of shufflePosts(posts)) {
+            const key = getPostKey(post.site_id, post.id);
+            if (!selectedKeys.has(key) && selected.length < 5) {
+              selected.push(post);
+              selectedKeys.add(key);
+            }
+          }
+        };
+
+        if (savedPosts.length) {
+          const savedCategoryKeys = new Set(savedPosts.flatMap((post) => (post.category_keys || '').split('^^').filter(Boolean)));
+          const relatedImages = imagePosts.filter((post) => {
+            const sharesSite = savedPosts.some((savedPost) => savedPost.site_id === post.site_id);
+            const sharesCategory = (post.category_keys || '').split('^^').some((key) => savedCategoryKeys.has(key));
+            return sharesSite || sharesCategory;
+          });
+          addPosts(relatedImages);
+          addPosts(imagePosts);
+        } else {
+          addPosts(imagePosts);
+        }
+
+        if (selected.length < 5) {
+          addPosts(availablePosts.filter((post) => !firstImageSrc(post.content)));
+        }
+        return { posts: selected, personalized: savedPosts.length > 0 };
+      }
+
+      function updateActivityCarouselControls() {
+        const viewport = document.getElementById('activity-carousel-viewport');
+        const previous = document.getElementById('carousel-previous');
+        const next = document.getElementById('carousel-next');
+        const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+        previous.disabled = viewport.scrollLeft <= 1;
+        next.disabled = viewport.scrollLeft >= maxScroll - 1;
+      }
+
+      function renderActivityCarousel() {
+        const section = document.getElementById('activity-carousel');
+        const track = document.getElementById('activity-carousel-track');
+        const title = document.getElementById('activity-carousel-title');
+        const description = document.getElementById('activity-carousel-description');
+        const recommendations = getActivityCarouselPosts();
+        section.hidden = recommendations.posts.length === 0;
+        if (!recommendations.posts.length) return;
+
+        title.textContent = recommendations.personalized ? 'More like your saved activities' : 'Discover activities';
+        description.textContent = recommendations.personalized
+          ? 'Ideas related to the sites and categories you have saved.'
+          : 'A few image-rich ideas to get you started.';
+        track.innerHTML = recommendations.posts.map(renderPostCard).join('');
+
+        track.querySelectorAll('.favorite-btn').forEach((button) => button.addEventListener('click', () => {
+          const postKey = button.dataset.favoriteKey;
+          if (!postKey) return;
+          if (state.favorites.has(postKey)) state.favorites.delete(postKey);
+          else state.favorites.add(postKey);
+          saveFavorites();
+          updateSavedNav();
+          renderPosts(true);
+          renderActivityCarousel();
+          document.getElementById('activity-carousel-viewport').focus();
+        }));
+
+        track.querySelectorAll('.preview-post-btn').forEach((button) => button.addEventListener('click', () => {
+          const post = state.allPublicPosts.find((row) => getPostKey(row.site_id, row.id) === button.dataset.postKey);
+          if (post) openPostDialog(post, button);
+        }));
+
+        document.getElementById('activity-carousel-viewport').scrollLeft = 0;
+        requestAnimationFrame(updateActivityCarouselControls);
+      }
+
+      function initializeActivityCarousel() {
+        const viewport = document.getElementById('activity-carousel-viewport');
+        const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+        document.getElementById('carousel-previous').addEventListener('click', () => {
+          viewport.scrollBy({ left: -Math.max(viewport.clientWidth * 0.85, 280), behavior });
+        });
+        document.getElementById('carousel-next').addEventListener('click', () => {
+          viewport.scrollBy({ left: Math.max(viewport.clientWidth * 0.85, 280), behavior });
+        });
+        viewport.addEventListener('scroll', updateActivityCarouselControls, { passive: true });
+        window.addEventListener('resize', updateActivityCarouselControls);
+        renderActivityCarousel();
+      }
+
       function appendNextPosts(fromButton = false, batchSize = POSTS_PER_BATCH) {
         const contentEl = document.getElementById('content');
         const countEl = document.getElementById('results-count');
@@ -1144,6 +1299,7 @@
             }
             saveFavorites();
             renderPosts(true);
+            renderActivityCarousel();
           });
         });
 
@@ -1280,6 +1436,7 @@
             getCategoryKey(category.site_id, category.term_id),
             `${category.name} (${category.site_title})`
           ]));
+          state.allPublicPosts = loadAllPublicPosts();
 
           const titleSearchEl = document.getElementById('title-search');
           titleSearchEl.addEventListener('input', () => {
@@ -1382,6 +1539,8 @@
           });
 
           renderFilters(sites, categories);
+          initializeFilterPickerDismissals();
+          initializeActivityCarousel();
           renderPosts();
         } catch (error) {
           statusEl.textContent = `Failed to load data: ${error.message}`;
