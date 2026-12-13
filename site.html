@@ -1362,7 +1362,7 @@
         const viewport = document.getElementById('activity-carousel-viewport');
         const section = document.getElementById('activity-carousel');
         let pointerActivation = false;
-        state.carouselPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        state.carouselPaused = false;
         document.getElementById('carousel-previous').addEventListener('click', () => {
           pauseActivityCarousel();
           scrollActivityCarouselTo(state.carouselIndex - 1);
