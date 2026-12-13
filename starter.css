@@ -778,7 +778,7 @@ h1 {
 }
 
 .result-count {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
   min-width: 0;
 }
 
@@ -794,6 +794,7 @@ h1 {
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
+  margin-left: auto;
 }
 
 .result-view-toggle:hover {
