@@ -13,6 +13,7 @@
   --card-inset: 1rem;
   --card-gap-tight: 0.5rem;
   --card-gap: 0.75rem;
+  --header-scroll-offset: 88px;
   --bg: #f5f4e9;
   --panel: #ffffff;
   --text: #26332b;
@@ -67,6 +68,9 @@ body {
 }
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1050;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
@@ -494,7 +498,11 @@ h1 {
 }
 
 .results-section {
-  scroll-margin-top: 20px;
+  scroll-margin-top: var(--header-scroll-offset);
+}
+
+#content {
+  scroll-margin-top: var(--header-scroll-offset);
 }
 
 /* Card: a single content block (e.g. one post/page). */
