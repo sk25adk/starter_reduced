@@ -775,8 +775,9 @@ h1 {
 }
 
 .results-summary {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px 44px;
+  grid-template-rows: auto auto;
   align-items: center;
   gap: 8px 12px;
   color: var(--muted);
@@ -786,7 +787,8 @@ h1 {
 }
 
 .result-count {
-  flex: 1 1 100%;
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
 }
 
@@ -802,7 +804,30 @@ h1 {
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
-  margin-left: auto;
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.results-sort-control {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  grid-column: 2;
+  grid-row: 1;
+  width: 220px;
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.results-sort-control select {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: var(--font-size-sm);
 }
 
 .result-view-toggle:hover {
@@ -828,7 +853,8 @@ h1 {
 
 .active-filter-chips {
   display: flex;
-  flex: 1 1 auto;
+  grid-column: 1;
+  grid-row: 2;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
@@ -876,8 +902,9 @@ h1 {
 }
 
 .results-clear-btn {
-  flex: 0 0 auto;
-  align-self: center;
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
   margin: 0;
 }
 
@@ -1563,6 +1590,10 @@ h1 {
     overflow-wrap: anywhere;
   }
 
+  .post-controls-section #favorites-toggle {
+    grid-column: 1 / -1;
+  }
+
   .compact-view .card {
     grid-template-columns: 84px minmax(0, 1fr);
     column-gap: 10px;
@@ -1983,6 +2014,37 @@ body {
 }
 
 @media (max-width: 599px) {
+  .results-summary {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-rows: auto auto auto auto;
+  }
+
+  .result-count {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .results-sort-control {
+    grid-column: 1;
+    grid-row: 2;
+    width: clamp(132px, 62vw, 220px);
+  }
+
+  .result-view-toggle {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .active-filter-chips {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .results-clear-btn {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
   .page-intro h1 {
     font-size: clamp(1.75rem, 7vw, 2.1rem);
   }
