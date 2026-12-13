@@ -143,7 +143,14 @@ body {
   transform: translateY(-7px) rotate(-45deg);
 }
 
-.site-nav .browse-link {
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-nav .browse-link,
+.site-nav .saved-nav {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -160,11 +167,29 @@ body {
   text-decoration: none;
 }
 
-.site-nav .browse-link:hover {
+.site-nav .saved-nav {
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saved-nav-icon {
+  color: var(--amber);
+  line-height: 1;
+}
+
+.site-nav .browse-link:hover,
+.site-nav .saved-nav:hover {
   border-color: var(--green);
   background: var(--green-soft);
   color: var(--text);
   text-decoration: none;
+}
+
+.site-nav .saved-nav.active {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--primary-text);
 }
 
 .site-nav a {
@@ -1413,6 +1438,11 @@ h1 {
     min-height: 44px;
     padding: 8px 10px;
     border-radius: 8px;
+  }
+
+  .site-nav .browse-link,
+  .site-nav .saved-nav {
+    width: 100%;
   }
 
   .site-header .theme-toggle {

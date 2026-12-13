@@ -35,6 +35,7 @@
         <div id="site-menu" class="site-menu">
           <nav class="site-nav" aria-label="Main navigation">
             <a class="browse-link" href="#content"><span aria-hidden="true">🔎</span><span>Browse</span></a>
+            <button id="saved-nav" class="saved-nav" type="button" aria-label="Show saved activities" aria-pressed="false"><span class="saved-nav-icon" aria-hidden="true">♥</span><span>Saved</span></button>
           </nav>
           <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme">Dark mode</button>
         </div>
@@ -88,7 +89,7 @@
         </div>
       </section>
 
-      <section class="results-section" aria-label="Activity results">
+      <section id="results-section" class="results-section" aria-label="Activity results">
         <div id="results-summary" class="results-summary">
           <span id="results-count" class="result-count" aria-live="polite"></span>
           <button id="compact-view-toggle" class="result-view-toggle" type="button" aria-label="Switch to compact view" title="Switch to compact view" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/><path d="M8 6h13M8 12h13M8 18h13"/></svg></button>
@@ -1109,6 +1110,7 @@
           ? Math.max(POSTS_PER_BATCH, state.renderedCount)
           : POSTS_PER_BATCH;
         const favoritesToggleEl = document.getElementById('favorites-toggle');
+        const savedNavEl = document.getElementById('saved-nav');
         const compactViewToggleEl = document.getElementById('compact-view-toggle');
         contentEl.classList.toggle('compact-view', state.compactView);
         compactViewToggleEl.innerHTML = state.compactView
@@ -1129,6 +1131,9 @@
         favoritesToggleEl.textContent = state.showFavoritesOnly ? 'Favorites only: On' : 'Favorites only: Off';
         favoritesToggleEl.setAttribute('aria-pressed', state.showFavoritesOnly ? 'true' : 'false');
         favoritesToggleEl.classList.toggle('active', state.showFavoritesOnly);
+        savedNavEl.setAttribute('aria-pressed', state.showFavoritesOnly ? 'true' : 'false');
+        savedNavEl.classList.toggle('active', state.showFavoritesOnly);
+        savedNavEl.setAttribute('aria-label', state.showFavoritesOnly ? 'Show all activities' : 'Show saved activities');
 
         state.currentRows = rows;
         state.renderedCount = 0;
@@ -1285,6 +1290,17 @@
           favoritesToggleEl.addEventListener('click', () => {
             state.showFavoritesOnly = !state.showFavoritesOnly;
             renderPosts();
+          });
+
+          document.getElementById('saved-nav').addEventListener('click', () => {
+            state.showFavoritesOnly = !state.showFavoritesOnly;
+            renderPosts();
+            document.getElementById('results-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const menuToggle = document.getElementById('menu-toggle');
+            if (menuToggle.getAttribute('aria-expanded') === 'true') {
+              menuToggle.click();
+              menuToggle.focus();
+            }
           });
 
           document.getElementById('compact-view-toggle').addEventListener('click', () => {
