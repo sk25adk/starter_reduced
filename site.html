@@ -275,6 +275,21 @@
         mobileQuery.addEventListener('change', syncToViewport);
       }
 
+      function initializeFilterPickerDismissals() {
+        document.addEventListener('pointerdown', (event) => {
+          const sitePicker = document.getElementById('site-picker');
+          const categoryPicker = document.getElementById('category-picker');
+          if (sitePicker?.open && !sitePicker.contains(event.target)) {
+            sitePicker.open = false;
+            state.sitePickerOpen = false;
+          }
+          if (categoryPicker?.open && !categoryPicker.contains(event.target)) {
+            categoryPicker.open = false;
+            state.categoryPickerOpen = false;
+          }
+        });
+      }
+
       function initializeGoTopButton() {
         const goTopBtn = document.getElementById('go-top-btn');
         const showAfter = 300;
@@ -996,6 +1011,7 @@
           }
           state.sitePickerOpen = true;
           renderFilters(sites, categories);
+          initializeFilterPickerDismissals();
           renderPosts();
           document.getElementById('site-picker').querySelector('input:checked, input')?.focus();
         }));
