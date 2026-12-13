@@ -2471,6 +2471,7 @@ body {
 .carousel-controls {
   display: flex;
   flex: 0 0 auto;
+  align-items: center;
   gap: 8px;
 }
 
@@ -2493,6 +2494,21 @@ body {
   background: var(--green-soft);
 }
 
+.carousel-controls #carousel-autoplay-toggle {
+  width: auto;
+  min-width: 72px;
+  padding-inline: 12px;
+  font-size: 0.82rem;
+}
+
+.carousel-position {
+  min-width: 38px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .carousel-controls button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -2504,6 +2520,7 @@ body {
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
+  scroll-snap-stop: always;
   scrollbar-color: var(--muted) var(--panel);
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
@@ -2517,23 +2534,18 @@ body {
 .carousel-track {
   display: flex;
   align-items: stretch;
-  gap: 16px;
+  gap: 0;
+  width: 100%;
   min-width: 0;
-  padding: 2px 2px 10px;
+  padding: 2px 0 10px;
 }
 
 .carousel-track > .card {
-  flex: 0 0 calc((100% - 32px) / 3);
-  width: auto;
+  flex: 0 0 100%;
+  width: 100%;
   height: auto;
   min-width: 0;
   scroll-snap-align: start;
-}
-
-@media (max-width: 900px) {
-  .carousel-track > .card {
-    flex-basis: calc((100% - 16px) / 2);
-  }
 }
 
 @media (max-width: 599px) {
@@ -2552,16 +2564,18 @@ body {
   }
 
   .carousel-controls {
-    gap: 6px;
+    gap: 4px;
   }
 
   .carousel-controls button {
-    width: 40px;
-    min-height: 40px;
+    width: 44px;
+    min-height: 44px;
   }
 
-  .carousel-track > .card {
-    flex-basis: min(86vw, 360px);
+  .carousel-controls #carousel-autoplay-toggle {
+    min-width: 58px;
+    padding-inline: 8px;
+    font-size: 0.76rem;
   }
 }
 

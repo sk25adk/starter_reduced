@@ -56,6 +56,8 @@
           </div>
           <div class="carousel-controls" aria-label="Carousel controls">
             <button id="carousel-previous" type="button" aria-label="Previous activities" title="Previous activities">‹</button>
+            <span id="carousel-position" class="carousel-position" aria-hidden="true">1 / 5</span>
+            <button id="carousel-autoplay-toggle" type="button" aria-label="Pause automatic scrolling" title="Pause automatic scrolling">Pause</button>
             <button id="carousel-next" type="button" aria-label="Next activities" title="Next activities">›</button>
           </div>
         </div>
@@ -175,6 +177,11 @@
         siteTitleById: {},
         favorites: new Set(),
         allPublicPosts: [],
+        carouselIndex: 0,
+        carouselTimer: null,
+        carouselScrollTimer: null,
+        carouselPaused: false,
+        carouselHoverPaused: false,
         showFavoritesOnly: false,
         compactView: false,
         currentRows: [],
@@ -1217,13 +1224,83 @@
         return { posts: selected, personalized: savedPosts.length > 0 };
       }
 
+      function getActivityCarouselSlides() {
+        return Array.from(document.getElementById('activity-carousel-track').children)
+          .filter((slide) => !slide.classList.contains('carousel-loop-clone'));
+      }
+
       function updateActivityCarouselControls() {
-        const viewport = document.getElementById('activity-carousel-viewport');
         const previous = document.getElementById('carousel-previous');
         const next = document.getElementById('carousel-next');
-        const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-        previous.disabled = viewport.scrollLeft <= 1;
-        next.disabled = viewport.scrollLeft >= maxScroll - 1;
+        const autoplayToggle = document.getElementById('carousel-autoplay-toggle');
+        const position = document.getElementById('carousel-position');
+        const slideCount = getActivityCarouselSlides().length;
+        previous.disabled = slideCount < 2;
+        next.disabled = slideCount < 2;
+        autoplayToggle.disabled = slideCount < 2;
+        autoplayToggle.textContent = state.carouselPaused ? 'Play' : 'Pause';
+        autoplayToggle.setAttribute('aria-label', state.carouselPaused ? 'Resume automatic scrolling' : 'Pause automatic scrolling');
+        autoplayToggle.title = state.carouselPaused ? 'Resume automatic scrolling' : 'Pause automatic scrolling';
+        position.textContent = `${slideCount ? state.carouselIndex + 1 : 0} / ${slideCount}`;
+      }
+
+      function scheduleActivityCarouselRotation() {
+        clearTimeout(state.carouselTimer);
+        updateActivityCarouselControls();
+        const slideCount = getActivityCarouselSlides().length;
+        if (state.carouselPaused || state.carouselHoverPaused || document.hidden || slideCount < 2) return;
+
+        state.carouselTimer = setTimeout(() => {
+          scrollActivityCarouselTo(state.carouselIndex + 1);
+          scheduleActivityCarouselRotation();
+        }, 5000);
+      }
+
+      function pauseActivityCarousel() {
+        state.carouselPaused = true;
+        clearTimeout(state.carouselTimer);
+        updateActivityCarouselControls();
+      }
+
+      function scrollActivityCarouselTo(index) {
+        const viewport = document.getElementById('activity-carousel-viewport');
+        const track = document.getElementById('activity-carousel-track');
+        const slides = getActivityCarouselSlides();
+        if (!slides.length) return;
+        const wrapsForward = index >= slides.length && state.carouselIndex === slides.length - 1;
+        const wrapsBackward = index < 0 && state.carouselIndex === 0;
+        state.carouselIndex = (index + slides.length) % slides.length;
+        const targetSlide = wrapsForward
+          ? track.querySelector('.carousel-loop-clone') || slides[state.carouselIndex]
+          : slides[state.carouselIndex];
+        const viewportLeft = viewport.getBoundingClientRect().left;
+        const slideLeft = targetSlide.getBoundingClientRect().left;
+        const left = viewport.scrollLeft + slideLeft - viewportLeft;
+        const behavior = wrapsBackward || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+        viewport.scrollTo({ left, behavior });
+        updateActivityCarouselControls();
+      }
+
+      function syncActivityCarouselIndex() {
+        const viewport = document.getElementById('activity-carousel-viewport');
+        const track = document.getElementById('activity-carousel-track');
+        const slides = getActivityCarouselSlides();
+        if (!slides.length) return;
+        const viewportLeft = viewport.getBoundingClientRect().left;
+        const allSlides = Array.from(track.children);
+        const closestIndex = allSlides.reduce((bestIndex, slide, index) => {
+          const bestDistance = Math.abs(allSlides[bestIndex].getBoundingClientRect().left - viewportLeft);
+          const distance = Math.abs(slide.getBoundingClientRect().left - viewportLeft);
+          return distance < bestDistance ? index : bestIndex;
+        }, 0);
+        const closestSlide = allSlides[closestIndex];
+        if (closestSlide.classList.contains('carousel-loop-clone')) {
+          state.carouselIndex = 0;
+          viewport.scrollTo({ left: 0, behavior: 'auto' });
+        } else {
+          state.carouselIndex = slides.indexOf(closestSlide);
+        }
+        scheduleActivityCarouselRotation();
       }
 
       function renderActivityCarousel() {
@@ -1231,15 +1308,33 @@
         const track = document.getElementById('activity-carousel-track');
         const title = document.getElementById('activity-carousel-title');
         const description = document.getElementById('activity-carousel-description');
+        clearTimeout(state.carouselTimer);
         const recommendations = getActivityCarouselPosts();
         section.hidden = recommendations.posts.length === 0;
-        if (!recommendations.posts.length) return;
+        if (!recommendations.posts.length) {
+          track.replaceChildren();
+          state.carouselIndex = 0;
+          updateActivityCarouselControls();
+          return;
+        }
 
         title.textContent = recommendations.personalized ? 'More like your saved activities' : 'Discover activities';
         description.textContent = recommendations.personalized
-          ? 'Ideas related to the sites and categories you have saved.'
-          : 'A few image-rich ideas to get you started.';
+          ? 'Related to the sites and categories you have saved. Changes every five seconds.'
+          : 'Random activities with images when available. Changes every five seconds.';
         track.innerHTML = recommendations.posts.map(renderPostCard).join('');
+        Array.from(track.children).forEach((slide, index) => {
+          slide.setAttribute('role', 'group');
+          slide.setAttribute('aria-roledescription', 'slide');
+          slide.setAttribute('aria-label', `Activity ${index + 1} of ${recommendations.posts.length}`);
+        });
+        if (recommendations.posts.length > 1) {
+          const loopClone = track.firstElementChild.cloneNode(true);
+          loopClone.classList.add('carousel-loop-clone');
+          loopClone.setAttribute('aria-hidden', 'true');
+          loopClone.inert = true;
+          track.appendChild(loopClone);
+        }
 
         track.querySelectorAll('.favorite-btn').forEach((button) => button.addEventListener('click', () => {
           const postKey = button.dataset.favoriteKey;
@@ -1258,20 +1353,69 @@
           if (post) openPostDialog(post, button);
         }));
 
+        state.carouselIndex = 0;
         document.getElementById('activity-carousel-viewport').scrollLeft = 0;
-        requestAnimationFrame(updateActivityCarouselControls);
+        requestAnimationFrame(scheduleActivityCarouselRotation);
       }
 
       function initializeActivityCarousel() {
         const viewport = document.getElementById('activity-carousel-viewport');
-        const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+        const section = document.getElementById('activity-carousel');
+        let pointerActivation = false;
+        state.carouselPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         document.getElementById('carousel-previous').addEventListener('click', () => {
-          viewport.scrollBy({ left: -Math.max(viewport.clientWidth * 0.85, 280), behavior });
+          pauseActivityCarousel();
+          scrollActivityCarouselTo(state.carouselIndex - 1);
         });
         document.getElementById('carousel-next').addEventListener('click', () => {
-          viewport.scrollBy({ left: Math.max(viewport.clientWidth * 0.85, 280), behavior });
+          pauseActivityCarousel();
+          scrollActivityCarouselTo(state.carouselIndex + 1);
         });
-        viewport.addEventListener('scroll', updateActivityCarouselControls, { passive: true });
+        document.getElementById('carousel-autoplay-toggle').addEventListener('click', () => {
+          state.carouselPaused = !state.carouselPaused;
+          if (state.carouselPaused) pauseActivityCarousel();
+          else scheduleActivityCarouselRotation();
+        });
+        section.addEventListener('pointerenter', (event) => {
+          if (event.pointerType !== 'mouse') return;
+          state.carouselHoverPaused = true;
+          clearTimeout(state.carouselTimer);
+        });
+        section.addEventListener('pointerleave', (event) => {
+          if (event.pointerType !== 'mouse') return;
+          state.carouselHoverPaused = false;
+          scheduleActivityCarouselRotation();
+        });
+        section.addEventListener('pointerdown', (event) => {
+          pointerActivation = true;
+          if (event.pointerType === 'touch') {
+            state.carouselHoverPaused = true;
+            clearTimeout(state.carouselTimer);
+          }
+        });
+        document.addEventListener('pointerup', (event) => {
+          if (event.pointerType === 'touch') {
+            state.carouselHoverPaused = false;
+            scheduleActivityCarouselRotation();
+          }
+          setTimeout(() => { pointerActivation = false; }, 0);
+        });
+        document.addEventListener('pointercancel', () => {
+          state.carouselHoverPaused = false;
+          pointerActivation = false;
+          scheduleActivityCarouselRotation();
+        });
+        section.addEventListener('focusin', () => {
+          if (!pointerActivation) pauseActivityCarousel();
+        });
+        viewport.addEventListener('scroll', () => {
+          clearTimeout(state.carouselScrollTimer);
+          state.carouselScrollTimer = setTimeout(syncActivityCarouselIndex, 120);
+        }, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) clearTimeout(state.carouselTimer);
+          else scheduleActivityCarouselRotation();
+        });
         window.addEventListener('resize', updateActivityCarouselControls);
         renderActivityCarousel();
       }
