@@ -182,6 +182,8 @@
         carouselScrollTimer: null,
         carouselPaused: false,
         carouselHoverPaused: false,
+        carouselDialogPaused: false,
+        carouselWasPlayingBeforeDialog: null,
         showFavoritesOnly: false,
         compactView: false,
         currentRows: [],
@@ -631,6 +633,11 @@
         const saveButton = document.getElementById('dialog-save-button');
         const copyButton = document.getElementById('copy-post-link-button');
         const copyFeedback = document.getElementById('copy-link-feedback');
+        if (!alreadyOpen) {
+          state.carouselWasPlayingBeforeDialog = !state.carouselPaused;
+          state.carouselDialogPaused = true;
+          clearTimeout(state.carouselTimer);
+        }
         const postKey = getPostKey(post.site_id, post.id);
         state.activeDialogPostKey = postKey;
         document.getElementById('post-dialog-title').innerHTML = highlightEscapedText(post.title || '(untitled)');
@@ -886,6 +893,7 @@
         });
         dialog.addEventListener('close', () => {
           const returnPostKey = dialog._returnFocus && dialog._returnFocus.dataset.postKey;
+          const resumeCarousel = state.carouselWasPlayingBeforeDialog === true;
           if (dialog._refreshFavoritesOnClose) {
             renderPosts(true);
             renderActivityCarousel();
@@ -899,6 +907,13 @@
           dialog._returnFocus = null;
           dialog._refreshFavoritesOnClose = false;
           state.activeDialogPostKey = null;
+          state.carouselDialogPaused = false;
+          state.carouselWasPlayingBeforeDialog = null;
+          if (resumeCarousel) {
+            state.carouselPaused = false;
+            state.carouselHoverPaused = false;
+            scheduleActivityCarouselRotation();
+          }
         });
       }
 
@@ -1248,7 +1263,7 @@
         clearTimeout(state.carouselTimer);
         updateActivityCarouselControls();
         const slideCount = getActivityCarouselSlides().length;
-        if (state.carouselPaused || state.carouselHoverPaused || document.hidden || slideCount < 2) return;
+        if (state.carouselPaused || state.carouselHoverPaused || state.carouselDialogPaused || document.hidden || slideCount < 2) return;
 
         state.carouselTimer = setTimeout(() => {
           scrollActivityCarouselTo(state.carouselIndex + 1);
