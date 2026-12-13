@@ -872,6 +872,18 @@
         clearButton.disabled = count === 0;
       }
 
+      function getDateRangeCounts(daysOptions) {
+        const recentCountColumns = daysOptions.map((days) =>
+          `COALESCE(SUM(CASE WHEN datetime(p.date) >= datetime('now', '-${days} days') THEN 1 ELSE 0 END), 0) AS days_${days}`
+        );
+        const rows = rowsToObjects(state.db.exec(`
+          SELECT COUNT(*) AS any_time, ${recentCountColumns.join(', ')}
+          FROM posts p
+          WHERE p.isPublic = 1
+        `));
+        return rows[0] || {};
+      }
+
       function renderActiveFilterChips() {
         const chipsEl = document.getElementById('active-filter-chips');
         const clearButton = document.getElementById('clear-active-filters');
@@ -907,7 +919,8 @@
 
       function renderFilters(sites, categories) {
         const filtersEl = document.getElementById('filters');
-        const recentOptions = [7, 14, 30];
+        const recentOptions = [7, 14, 30, 90];
+        const dateCounts = getDateRangeCounts(recentOptions);
         const siteOptions = sites.map((site) => `<label class="category-option"><input type="checkbox" value="${Loader.escapeHtml(site.site_id)}" ${state.siteFilters.has(site.site_id) ? 'checked' : ''} /><span>${Loader.escapeHtml(site.title)} <span class="category-count">(${site.post_count})</span></span></label>`).join('');
         const availableSites = state.siteFilters.size ? sites.filter((site) => state.siteFilters.has(site.site_id)) : sites;
         const categoryGroups = availableSites.map((site) => {
@@ -949,8 +962,8 @@
             <h3 id="date-filter-heading">Date range</h3>
             <label class="filter-control-label" for="date-filter">Show posts from</label>
             <select id="date-filter" class="filter-select">
-              <option value="" ${state.recentDays === null ? 'selected' : ''}>Any time</option>
-              ${recentOptions.map((days) => `<option value="${days}" ${state.recentDays === days ? 'selected' : ''}>Last ${days} days</option>`).join('')}
+              <option value="" ${state.recentDays === null ? 'selected' : ''}>Any time (${dateCounts.any_time || 0})</option>
+              ${recentOptions.map((days) => `<option value="${days}" ${state.recentDays === days ? 'selected' : ''}>Last ${days} days (${dateCounts[`days_${days}`] || 0})</option>`).join('')}
             </select>
           </section>`;
 
