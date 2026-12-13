@@ -49,13 +49,19 @@
       <div class="status-line" id="status-line">Loading...</div>
 
       <section class="filter-section" aria-labelledby="filter-heading">
-        <h2 id="filter-heading">Discovery filters</h2>
-        <div class="filter-groups" id="filters"></div>
+        <details class="section-disclosure" id="discovery-filter-disclosure" open>
+          <summary class="section-disclosure-summary"><span class="section-disclosure-title" id="filter-heading">Discovery filters</span></summary>
+          <div class="section-disclosure-content">
+            <div class="filter-groups" id="filters"></div>
+          </div>
+        </details>
       </section>
 
       <section class="post-controls-section" aria-labelledby="post-controls-heading">
-        <h2 id="post-controls-heading">Search</h2>
-        <div class="controls-row">
+        <details class="section-disclosure" id="search-disclosure" open>
+          <summary class="section-disclosure-summary"><span class="section-disclosure-title" id="post-controls-heading">Search</span></summary>
+          <div class="section-disclosure-content">
+          <div class="controls-row">
           <div class="search-row">
             <input
               id="title-search"
@@ -77,6 +83,8 @@
           </div>
           <button id="favorites-toggle" class="clear-filters-btn" type="button" aria-label="Show only favorite posts" aria-pressed="false">Favorites only: Off</button>
         </div>
+          </div>
+        </details>
       </section>
 
       <section id="results-section" class="results-section" aria-label="Activity results">
@@ -252,6 +260,19 @@
         window.matchMedia('(min-width: 600px)').addEventListener('change', (event) => {
           if (event.matches) setOpen(false);
         });
+      }
+
+      function initializeResponsiveDisclosures() {
+        const disclosures = [
+          document.getElementById('discovery-filter-disclosure'),
+          document.getElementById('search-disclosure')
+        ];
+        const mobileQuery = window.matchMedia('(max-width: 599px)');
+        const syncToViewport = () => disclosures.forEach((disclosure) => {
+          disclosure.open = !mobileQuery.matches;
+        });
+        syncToViewport();
+        mobileQuery.addEventListener('change', syncToViewport);
       }
 
       function initializeGoTopButton() {
@@ -1344,6 +1365,7 @@
 
       initializeTheme();
       initializeMobileMenu();
+      initializeResponsiveDisclosures();
       initializeCookieConsent();
       initializeGoTopButton();
       initializeFavorites();
